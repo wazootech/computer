@@ -1,0 +1,6 @@
+node_modules
+pnpm-lock.yaml
+# Spec-exact shared workflows; keep byte-identical across the org.
+.github/workflows/code-health.yml
+.github/workflows/secret-scan.yml
+*.md

@@ -7,8 +7,15 @@ run by any team.
 It is being built. The plan is in this repository's issues.
 
 - **Owner:** [@EthanThatOneKid](https://github.com/EthanThatOneKid)
-- **Setup, build, and test:** none yet; this README will name the one command
-  once there is code.
+- **Setup, check, and test:** `pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test`
+
+## How it fits together
+
+A bot is three parts behind small interfaces in `src/`:
+
+- **Agent** (`agent.ts`): whatever answers a message. Adapters wrap a hosted agent API or a model.
+- **Stores** (`memory.ts`, `file-stores.ts`): per-person notes and session ids. File-backed stores work with no setup.
+- **Transport**: how people reach the bot, such as Discord. It admits a message and calls the answerer (`answer.ts`).
 
 ## License
 
