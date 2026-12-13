@@ -1,0 +1,25 @@
+{
+  "name": "@wazootech/computer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Open source, platform-agnostic runtime for team AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@12.28.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "oxlint": "1.97.0",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.0"
+  }
+}
