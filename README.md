@@ -13,7 +13,7 @@ It is being built. The plan is in this repository's issues.
 
 A bot is three parts behind small interfaces in `src/`:
 
-- **Agent** (`agent.ts`): whatever answers a message. Adapters wrap a hosted agent API or a model.
+- **Agent** (`agent.ts`): whatever answers a message. Adapters wrap a hosted agent API or a model. Zo is in `src/zo/`.
 - **Stores** (`memory.ts`, `file-stores.ts`): per-person notes and session ids. File-backed stores work with no setup.
 - **Transport**: how people reach the bot. Discord is in `src/discord/`. It admits a message and calls the answerer (`answer.ts`).
 
