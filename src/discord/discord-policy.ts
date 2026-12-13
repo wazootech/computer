@@ -1,0 +1,54 @@
+/**
+ * Policy says who may reach a Discord bot. Admission is default-deny: the guild must be allowlisted, the author must not
+ * be a bot or webhook, the message must mention the bot, and the author must hold an allowlisted
+ * role, be a listed owner, or the bridge must be open (a public support bot, rate limited instead).
+ */
+export interface Policy {
+  readonly guildIds: readonly string[];
+  readonly roleIds: readonly string[];
+  /** Optional: empty means every channel in an admitted guild. */
+  readonly channelIds: readonly string[];
+  /** Always admitted, with no role needed. */
+  readonly ownerIds: readonly string[];
+  /** Any member of an allowlisted guild may ask; the rate limits keep the cost bounded. */
+  readonly open: boolean;
+}
+
+/** IncomingMessage is the part of a Discord MESSAGE_CREATE event that admission reads. */
+export interface IncomingMessage {
+  readonly id: string;
+  readonly channel_id: string;
+  readonly guild_id?: string;
+  readonly content?: string;
+  readonly author?: {
+    readonly id: string;
+    readonly bot?: boolean;
+    readonly username?: string;
+    readonly global_name?: string | null;
+  };
+  readonly member?: { readonly roles?: readonly string[] };
+  readonly webhook_id?: string;
+}
+
+/** admit returns the question with the mention stripped, or null when the message is not admitted. */
+export function admit(
+  message: IncomingMessage,
+  botUserId: string,
+  policy: Policy,
+): { readonly question: string } | null {
+  const author = message.author;
+  if (author === undefined || author.bot === true || message.webhook_id !== undefined) return null;
+  const guildId = message.guild_id ?? "";
+  if (guildId === "" || !policy.guildIds.includes(guildId)) return null;
+  if (policy.channelIds.length > 0 && !policy.channelIds.includes(message.channel_id)) return null;
+
+  const holdsRole = (message.member?.roles ?? []).some((role) => policy.roleIds.includes(role));
+  if (!policy.open && !holdsRole && !policy.ownerIds.includes(author.id)) return null;
+
+  const content = message.content ?? "";
+  const tag = new RegExp(`<@!?${botUserId}>`, "gu");
+  if (!tag.test(content)) return null;
+
+  const question = content.replace(tag, " ").replace(/\s+/gu, " ").trim();
+  return question === "" ? null : { question };
+}

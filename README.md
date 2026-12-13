@@ -15,7 +15,7 @@ A bot is three parts behind small interfaces in `src/`:
 
 - **Agent** (`agent.ts`): whatever answers a message. Adapters wrap a hosted agent API or a model.
 - **Stores** (`memory.ts`, `file-stores.ts`): per-person notes and session ids. File-backed stores work with no setup.
-- **Transport**: how people reach the bot, such as Discord. It admits a message and calls the answerer (`answer.ts`).
+- **Transport**: how people reach the bot. Discord is in `src/discord/`. It admits a message and calls the answerer (`answer.ts`).
 
 ## License
 
