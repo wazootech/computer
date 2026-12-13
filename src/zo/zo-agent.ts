@@ -1,0 +1,111 @@
+/**
+ * A dependency-free client for the Zo System API, enough to run one agent. Every call goes to
+ * `POST /zo-system-api/v1/invoke` with a short-lived bearer token from a service account.
+ */
+import type { Agent } from "../agent.ts";
+import { callError, createTokenSource, type ZoAgentCredentials } from "./zo-auth.ts";
+import { type HistoryItem, replyFromHistory } from "./zo-history.ts";
+
+export { replyFromHistory };
+export type { ZoAgentCredentials };
+
+const DEFAULT_API = "https://api.zo.computer/zo-system-api";
+const POLL_MS = 2_000;
+const TURN_TIMEOUT_MS = 180_000;
+
+/** ZoClient calls Zo actions and runs one agent turn at a time. */
+export interface ZoClient {
+  call<T = unknown>(action: string, input: object, query?: object): Promise<T>;
+  /** Sends one message to an agent and returns its reply and the session to continue. */
+  ask(
+    agentId: string,
+    text: string,
+    sessionId?: string,
+  ): Promise<{ reply: string; sessionId: string }>;
+}
+
+interface SessionRow {
+  readonly last_turn_ended_at?: string | null;
+  readonly last_turn_outcome?: string | null;
+}
+
+const endedAt = (row: SessionRow | undefined): number =>
+  row?.last_turn_ended_at ? Date.parse(row.last_turn_ended_at) : 0;
+
+/** createZoClient returns a client for one Zo workspace. */
+export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
+  const doFetch = credentials.fetch ?? fetch;
+  const sleep = credentials.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = credentials.now ?? Date.now;
+  const apiBase = (credentials.apiBase ?? DEFAULT_API).replace(/\/+$/u, "");
+  const tokens = createTokenSource(credentials, apiBase);
+
+  async function call<T>(action: string, input: object, query?: object, retried = false) {
+    const response = await doFetch(`${apiBase}/v1/invoke`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await tokens.get()}`,
+        "content-type": "application/json",
+        "zo-workspace-id": credentials.workspaceId,
+      },
+      body: JSON.stringify({ action, input, options: { version: 1, ...(query ? { query } : {}) } }),
+    });
+    const body = (await response.json().catch(() => ({}))) as {
+      result?: T;
+      error?: { code?: string };
+    };
+    // A grant changed since the token was minted, so the token is stale: mint one and retry once.
+    if (response.status === 409 && body.error?.code === "authorization_changed" && !retried) {
+      tokens.reset();
+      return call<T>(action, input, query, true);
+    }
+    if (!response.ok) throw callError(action, response.status, body.error?.code ?? "unknown");
+    return body.result as T;
+  }
+
+  async function ask(agentId: string, text: string, sessionId?: string) {
+    // A follow-up must wait for a turn that ends AFTER the one on record, or a message sent right
+    // after the previous reply would be answered with that previous reply.
+    const get = (id: string) => call<SessionRow>("zo.agent_session.get", { session_id: id });
+    const priorEnded = endedAt(sessionId === undefined ? undefined : await get(sessionId));
+    const sentAt = now();
+    const sent = await call<{ session_id: string }>("zo.agent.send", {
+      agent_id: agentId,
+      content: [{ type: "text", text }],
+      ...(sessionId === undefined ? {} : { session_id: sessionId }),
+    });
+    while (now() - sentAt < TURN_TIMEOUT_MS) {
+      await sleep(POLL_MS);
+      const session = await get(sent.session_id);
+      const ended = endedAt(session);
+      if (sessionId === undefined ? ended < sentAt - 2_000 : ended <= priorEnded) continue;
+      const outcome = session.last_turn_outcome;
+      if (outcome !== undefined && outcome !== null && outcome !== "completed") {
+        throw callError("zo.agent turn", 0, String(outcome));
+      }
+      const history = await call<{ items: readonly HistoryItem[] }>("zo.agent_session.history", {
+        session_id: sent.session_id,
+      });
+      return { reply: replyFromHistory(history.items), sessionId: sent.session_id };
+    }
+    throw callError("zo.agent turn", 0, "timed_out");
+  }
+
+  return { call, ask };
+}
+
+/** createZoAgent adapts one Zo agent to the runtime's Agent interface. */
+export function createZoAgent(client: ZoClient, agentId: string): Agent {
+  return { id: agentId, ask: (text, sessionId) => client.ask(agentId, text, sessionId) };
+}
+
+/** credentialsFromEnv reads a service account from ZO_* variables, or returns null. */
+export function credentialsFromEnv(
+  env: Record<string, string | undefined>,
+): ZoAgentCredentials | null {
+  const workspaceId = env.ZO_WORKSPACE_ID?.trim() ?? "";
+  const clientId = env.ZO_SYSTEM_API_CLIENT_ID?.trim() ?? "";
+  const clientSecret = env.ZO_SYSTEM_API_CLIENT_SECRET?.trim() ?? "";
+  if (workspaceId === "" || clientId === "" || clientSecret === "") return null;
+  return { workspaceId, clientId, clientSecret };
+}
