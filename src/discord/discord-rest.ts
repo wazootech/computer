@@ -1,0 +1,88 @@
+/** The few Discord REST calls the transport needs: post a reply, and show a typing indicator. */
+const MAX_REPLY_CHARS = 1900;
+const MAX_REPLY_PARTS = 8;
+const TYPING_REFRESH_MS = 8_000;
+
+/** chunkReply splits a reply into Discord-sized parts, preferring line and word boundaries. */
+export function chunkReply(text: string, size = MAX_REPLY_CHARS): readonly string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > size) {
+    let cut = rest.lastIndexOf("\n", size);
+    if (cut < size * 0.5) cut = rest.lastIndexOf(" ", size);
+    if (cut < size * 0.5) cut = size;
+    parts.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest.length > 0) parts.push(rest);
+  return parts.slice(0, MAX_REPLY_PARTS);
+}
+
+/** RestOptions configures the REST client. */
+export interface RestOptions {
+  readonly token: string;
+  readonly base?: string;
+  readonly fetch?: typeof fetch;
+}
+
+/** ReplyTarget is the message a reply answers. */
+export interface ReplyTarget {
+  readonly id: string;
+  readonly channel_id: string;
+  readonly guild_id?: string;
+}
+
+/** createRest returns the REST calls the transport makes: reply and keep typing. */
+export function createRest(options: RestOptions) {
+  const doFetch = options.fetch ?? fetch;
+  const base = (options.base ?? "https://discord.com/api/v10").replace(/\/$/u, "");
+
+  async function post(path: string, body?: unknown): Promise<void> {
+    const response = await doFetch(`${base}${path}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bot ${options.token}`,
+        "content-type": "application/json",
+        "user-agent": "Computer (https://github.com/wazootech/computer, 0.0.0)",
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (!response.ok)
+      throw new Error(
+        `discord POST ${path} -> ${String(response.status)} ${(await response.text()).slice(0, 200)}`,
+      );
+  }
+
+  /** Replies to a message. The first part threads onto it, and nothing in the text can ping anyone. */
+  async function reply(target: ReplyTarget, text: string): Promise<number> {
+    const parts = chunkReply(text);
+    for (const [index, content] of parts.entries()) {
+      const reference = {
+        message_id: target.id,
+        channel_id: target.channel_id,
+        ...(target.guild_id === undefined ? {} : { guild_id: target.guild_id }),
+        fail_if_not_exists: false,
+      };
+      await post(`/channels/${target.channel_id}/messages`, {
+        content,
+        allowed_mentions: { parse: [] },
+        ...(index === 0 ? { message_reference: reference } : {}),
+      });
+    }
+    return parts.length;
+  }
+
+  /** Shows "typing..." until the returned function is called. */
+  function keepTyping(channelId: string): () => void {
+    const beat = (): void => {
+      void post(`/channels/${channelId}/typing`).catch(() => undefined);
+    };
+    beat();
+    const timer = setInterval(beat, TYPING_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }
+
+  return { post, reply, keepTyping };
+}
