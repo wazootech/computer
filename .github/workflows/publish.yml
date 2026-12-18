@@ -1,0 +1,67 @@
+name: Publish
+
+# A push to main that does not change package.json's version publishes nothing.
+# A new version goes to npm with trusted publishing: npm trusts this workflow
+# file in this repository, so there is no token to keep here.
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: publish
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NAME: "@wazootech/computer"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.14.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test
+      - name: Pack, then check that exact file
+        id: pack
+        run: |
+          file=$(npm pack | tail -1)
+          test -f "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+      - name: Check whether this version is already on npm
+        id: guard
+        env:
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          url="https://registry.npmjs.org/$NAME/$VERSION"
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 "$url")
+          case "$status" in
+            200) echo "::notice::$VERSION is already on npm; nothing to publish. Change the version to release." ;;
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::npm answered $status for $url"; exit 1 ;;
+          esac
+      - name: Publish
+        if: steps.guard.outputs.publish == 'true'
+        env:
+          FILE: ${{ steps.pack.outputs.file }}
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          case "$VERSION" in
+            *-*) npm publish "./$FILE" --tag next ;;
+            *) npm publish "./$FILE" ;;
+          esac
