@@ -5,7 +5,10 @@
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
-  "repository": "github:wazootech/computer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/computer.git"
+  },
   "files": [
     "src"
   ],
