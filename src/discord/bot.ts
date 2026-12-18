@@ -24,6 +24,8 @@ export interface DiscordBotOptions {
   readonly limits: RateLimits;
   readonly ask: Ask;
   readonly log: (...parts: unknown[]) => void;
+  /** IDENTIFY os value; defaults to the host platform, or "cloudflare" in Workers. */
+  readonly platform?: string;
   /** Overrides for tests. */
   readonly gatewayUrl?: string;
   readonly apiBase?: string;
@@ -48,6 +50,7 @@ export function startDiscordBot(options: DiscordBotOptions): () => void {
     token: options.token,
     intents: INTENTS,
     url: options.gatewayUrl ?? "wss://gateway.discord.gg/?v=10&encoding=json",
+    platform: options.platform,
     log,
     onReady: (ready) => {
       botUserId = ready.userId;

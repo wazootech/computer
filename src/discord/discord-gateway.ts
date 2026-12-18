@@ -67,9 +67,17 @@ export function isLocalClose(code: number): boolean {
 export function findSocket(override?: SocketConstructor): SocketConstructor {
   const found = override ?? (globalThis as { WebSocket?: SocketConstructor }).WebSocket;
   if (found === undefined) {
-    throw new Error("no global WebSocket in this runtime; the Discord transport needs Node 22+");
+    throw new Error(
+      "no global WebSocket in this runtime; the Discord transport needs a WebSocket client",
+    );
   }
   return found;
+}
+
+/** platformName reports the runtime name for Discord's IDENTIFY payload. Workers have no process. */
+export function platformName(): string {
+  const host = globalThis as { process?: { platform?: string } };
+  return host.process?.platform ?? "cloudflare";
 }
 
 /** ReadySession is a parsed READY event: what to report, and the session to resume later. */

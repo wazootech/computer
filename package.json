@@ -1,14 +1,18 @@
 {
   "name": "@wazootech/computer",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-rc.1",
   "description": "Open source, platform-agnostic runtime for team AI agents.",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
+  "repository": "github:wazootech/computer",
+  "files": [
+    "src"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./discord": "./src/discord/index.ts",
+    "./http": "./src/http/index.ts",
     "./zo": "./src/zo/index.ts"
   },
   "scripts": {
