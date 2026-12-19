@@ -20,7 +20,7 @@ For local work:
 ```sh
 npm install
 cp .dev.vars.example .dev.vars
-npm test
+bun test
 npm run typecheck
 npm run dev
 ```

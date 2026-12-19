@@ -12,10 +12,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint --deny-warnings",
-    "test": "node --experimental-strip-types --test \"test/**/*.test.ts\""
+    "test": "bun test"
   },
   "dependencies": {
-    "@wazootech/computer": "file:../.."
+    "@wazootech/computer": "0.1.0-rc.1"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
