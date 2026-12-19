@@ -73,6 +73,15 @@ test("a stopped client does not reconnect after a close", () => {
   );
 });
 
+test("IDENTIFY uses the platform the host provides", () => {
+  const { socket, stop } = start({ platform: "cloudflare" });
+  socket.receive({ op: 10, d: { heartbeat_interval: 1_000_000 } });
+  const identify = socket.sent.find((frame) => frame.op === 2);
+  const properties = identify?.d.properties as { os?: string } | undefined;
+  assert.equal(properties?.os, "cloudflare");
+  stop();
+});
+
 test("never logs the token", () => {
   const { socket, events, stop } = start();
   socket.receive({ op: 10, d: { heartbeat_interval: 1_000_000 } });

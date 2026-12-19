@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "computer-bot",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-12-18",
+  "durable_objects": {
+    "bindings": [{ "name": "BOT", "class_name": "ComputerBot" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ComputerBot"] }],
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "BOT_NAME": "computer",
+    "BOT_SYSTEM_PROMPT": "You are a concise, helpful team assistant.",
+    "AGENT_KIND": "llm",
+    "LLM_API_BASE": "https://api.openai.com",
+    "LLM_MODEL": "gpt-4o-mini",
+    "ZO_AGENT_ID": "",
+    "DISCORD_GUILD_IDS": "",
+    "DISCORD_ROLE_IDS": "",
+    "DISCORD_CHANNEL_IDS": "",
+    "DISCORD_OWNER_IDS": "",
+    "DISCORD_OPEN": "false",
+  },
+}

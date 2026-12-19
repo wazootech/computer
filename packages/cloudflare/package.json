@@ -1,0 +1,49 @@
+{
+  "name": "@wazootech/computer-cloudflare-template",
+  "version": "0.1.0-rc.1",
+  "private": true,
+  "description": "Deploy a Computer-based Discord bot to Cloudflare in one click.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "oxlint --deny-warnings",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@wazootech/computer": "0.1.0-rc.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "wrangler": "4.176.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "DISCORD_TOKEN": {
+        "description": "The bot token from the Discord developer portal."
+      },
+      "LLM_API_KEY": {
+        "description": "An API key for the OpenAI-compatible chat completions service."
+      },
+      "ZO_WORKSPACE_ID": {
+        "description": "Only needed when AGENT_KIND is zo."
+      },
+      "ZO_SYSTEM_API_CLIENT_ID": {
+        "description": "Only needed when AGENT_KIND is zo."
+      },
+      "ZO_SYSTEM_API_CLIENT_SECRET": {
+        "description": "Only needed when AGENT_KIND is zo."
+      },
+      "ADMIN_TOKEN": {
+        "description": "Optional bearer token for the /start endpoint."
+      }
+    }
+  }
+}

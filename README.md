@@ -4,10 +4,14 @@ Computer is an open source, platform-agnostic runtime for team AI agents: a
 shared assistant that lives in your chat, remembers what it learns, and can be
 run by any team.
 
-It is being built. The plan is in this repository's issues.
+The runtime is published on npm as `@wazootech/computer`. The remaining plan is in this repository's issues.
 
 - **Owner:** [@EthanThatOneKid](https://github.com/EthanThatOneKid)
 - **Setup, check, and test:** `pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test`
+
+## Run one
+
+The [Cloudflare template](packages/cloudflare/README.md) deploys a Discord bot in one click. It uses a Durable Object for the Gateway socket, notes and sessions, and picks between any OpenAI-compatible chat API (`@wazootech/computer/http`) and Wazoo Zo (`@wazootech/computer/zo`). Its policy is default-deny until you allowlist guilds, roles, channels or owners.
 
 ## How it fits together
 
