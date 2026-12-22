@@ -9,7 +9,9 @@ type GeneratedVar =
   | "DISCORD_ROLE_IDS"
   | "DISCORD_CHANNEL_IDS"
   | "DISCORD_OWNER_IDS"
-  | "DISCORD_OPEN";
+  | "DISCORD_OPEN"
+  | "DISCORD_RECENT_MESSAGES"
+  | "SESSION_SCOPE";
 
 /** Secret bindings are not generated from wrangler.jsonc, so they are named here. */
 export interface SecretBindings {
@@ -34,4 +36,7 @@ export interface WorkerEnv extends Omit<Env, GeneratedVar>, SecretBindings {
   DISCORD_CHANNEL_IDS: string;
   DISCORD_OWNER_IDS: string;
   DISCORD_OPEN: string;
+  /** Absent in a deployment made before these two settings existed. */
+  DISCORD_RECENT_MESSAGES?: string;
+  SESSION_SCOPE?: string;
 }

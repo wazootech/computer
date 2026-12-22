@@ -15,7 +15,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@wazootech/computer": "0.1.0-rc.1"
+    "@wazootech/computer": "0.1.0-rc.2"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

@@ -28,6 +28,7 @@ export class ComputerBot extends DurableObject<WorkerEnv> {
       agent: createAgent(config, this.env),
       sessions: stores.sessions,
       memory: stores.memory,
+      sessionScope: config.sessionScope,
       log: config.log,
     });
     this.stop = startDiscordBot({
@@ -35,6 +36,7 @@ export class ComputerBot extends DurableObject<WorkerEnv> {
       token: config.token,
       policy: config.policy,
       limits: config.limits,
+      recentMessages: config.recentMessages,
       ask,
       log: config.log,
       platform: "cloudflare",

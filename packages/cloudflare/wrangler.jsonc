@@ -21,5 +21,7 @@
     "DISCORD_CHANNEL_IDS": "",
     "DISCORD_OWNER_IDS": "",
     "DISCORD_OPEN": "false",
+    "DISCORD_RECENT_MESSAGES": "10",
+    "SESSION_SCOPE": "person",
   },
 }

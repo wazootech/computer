@@ -50,3 +50,16 @@ test("readConfig builds a default-deny policy and does not log the token", () =>
 test("readConfig fails early when the bot token is missing", () => {
   assert.throws(() => readConfig(env({ DISCORD_TOKEN: "" })), /DISCORD_TOKEN is required/u);
 });
+
+test("the agent sees 10 earlier messages and each person has a session unless configured", () => {
+  const defaults = readConfig(env());
+  assert.deepEqual([defaults.recentMessages, defaults.sessionScope], [10, "person"]);
+  const set = readConfig(env({ DISCORD_RECENT_MESSAGES: "0", SESSION_SCOPE: "conversation" }));
+  assert.deepEqual([set.recentMessages, set.sessionScope], [0, "conversation"]);
+});
+
+test("a mistyped setting fails at startup instead of being ignored", () => {
+  for (const value of ["-1", "1.5", "101", "ten"])
+    assert.throws(() => readConfig(env({ DISCORD_RECENT_MESSAGES: value })), /0 to 100/u);
+  assert.throws(() => readConfig(env({ SESSION_SCOPE: "shared" })), /SESSION_SCOPE must be/u);
+});
