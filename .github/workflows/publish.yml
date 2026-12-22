@@ -41,6 +41,7 @@ jobs:
         run: |
           file=$(npm pack | tail -1)
           test -f "$file"
+          node scripts/check-package.mjs "$file"
           echo "file=$file" >> "$GITHUB_OUTPUT"
           echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
       - name: Check whether this version is already on npm

@@ -2,7 +2,7 @@
  * Stores backed by local files: the zero-setup default. Notes are one Markdown file per person;
  * sessions are one JSON file. Both are runtime state, so keep their directory out of git.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { MAX_NOTES_CHARS, type MemoryStore } from "./memory.ts";
@@ -58,7 +58,8 @@ export function createFileSessionStore(
     get: (key) => read()[key]?.session_id,
     set(key, sessionId) {
       try {
-        mkdirSync(dirname(file), { recursive: true });
+        // Bun on Windows refuses to create a folder that exists, even with recursive.
+        if (!existsSync(dirname(file))) mkdirSync(dirname(file), { recursive: true });
         const all = read();
         all[key] = { session_id: sessionId, updated_at: new Date().toISOString() };
         writeFileSync(file, `${JSON.stringify(all, null, 2)}\n`, "utf8");
