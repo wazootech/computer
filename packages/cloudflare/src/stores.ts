@@ -26,7 +26,7 @@ export function createDurableStores(ctx: DurableObjectState): DurableStores {
       if (!isSafeId(personId)) return "";
       const row = ctx.storage.sql
         .exec("SELECT notes FROM notes WHERE person_id = ?", personId)
-        .one() as { notes: string } | null;
+        .toArray()[0] as { notes: string } | undefined;
       return row?.notes.slice(0, MAX_NOTES_CHARS) ?? "";
     },
     async save(personId: string, notes: string): Promise<void> {
@@ -43,7 +43,7 @@ export function createDurableStores(ctx: DurableObjectState): DurableStores {
     get(key: string): string | undefined {
       const row = ctx.storage.sql
         .exec("SELECT session_id FROM sessions WHERE key = ?", key)
-        .one() as { session_id: string } | null;
+        .toArray()[0] as { session_id: string } | undefined;
       return row?.session_id;
     },
     set(key: string, sessionId: string): void {
