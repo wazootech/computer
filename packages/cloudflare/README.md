@@ -35,6 +35,37 @@ Deploy your own Computer-based Discord bot to your Cloudflare account. You need 
 1. **Deploy, then wait.** Cloudflare can take up to about 15 minutes to run the bot for the first time. You do not need to do anything.
 1. **Mention the bot** in your server: `@YourBot hello`.
 
+## Choose a model
+
+The default, `gpt-6-luna`, is OpenAI's low-cost model. For harder questions, try `gpt-6.2-sol`, which costs about 20 times as much.
+
+To use models from many companies with one key, use [OpenRouter](https://openrouter.ai):
+
+1. Create a key in your [OpenRouter settings](https://openrouter.ai/settings/keys) and enter it as `LLM_API_KEY`.
+1. Set `LLM_API_BASE` to `https://openrouter.ai/api`.
+1. Open the [low-cost models people use most this week](https://openrouter.ai/models?max_price=1&order=top-weekly).
+1. Open a model and check both its input and **output** price, because some have cheap input and expensive output. Prices differ between the companies that host it.
+1. Copy the full model ID, such as `deepseek/deepseek-v4.1-flash-1214`, into `LLM_MODEL`.
+1. Ask your bot a few real questions before you decide. Popular does not mean best for your use.
+
+Low-cost models to try first, as of December 2026:
+
+| Model ID | Open weight |
+| --- | --- |
+| `deepseek/deepseek-v4.1-flash-1214` | Yes |
+| `z-ai/glm-5.3-flash` | Yes |
+| `tencent/hy4-flash` | Yes |
+| `openai/gpt-6-luna` | No |
+| `anthropic/claude-haiku-5.5` | No |
+
+Before you use OpenRouter:
+
+- **Privacy:** it sends your messages to other companies that run the models. Turn off training in its [privacy settings](https://openrouter.ai/settings/privacy).
+- **Fee:** it adds [5.5%, at least $0.80](https://openrouter.ai/docs/faq), when you buy credits by card.
+- **Free models:** IDs that end in `:free` allow only 50 requests a day until you have bought $10 of credits.
+
+Google's own Gemini address does not work here yet. Use Gemini through OpenRouter.
+
 ## Privacy
 
 When someone mentions the bot, earlier messages from that channel or thread, including ones from people the bot does not answer, are sent to your model provider. More about [shared conversations](https://github.com/wazootech/computer#shared-conversations).
