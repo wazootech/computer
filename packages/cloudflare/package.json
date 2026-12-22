@@ -8,7 +8,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "wrangler types && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "oxlint --deny-warnings",
@@ -27,22 +27,22 @@
   "cloudflare": {
     "bindings": {
       "DISCORD_TOKEN": {
-        "description": "The bot token from the Discord developer portal."
+        "description": "The bot token. In the Discord Developer Portal, open your application, then Bot, then Reset Token."
       },
       "LLM_API_KEY": {
-        "description": "An API key for the OpenAI-compatible chat completions service."
+        "description": "An API key for your model provider, such as OpenAI."
       },
-      "ZO_WORKSPACE_ID": {
-        "description": "Only needed when AGENT_KIND is zo."
+      "DISCORD_GUILD_IDS": {
+        "description": "Your Discord server ID, 17 to 20 digits. Turn on Developer Mode in Discord, right-click the server, then Copy Server ID."
       },
-      "ZO_SYSTEM_API_CLIENT_ID": {
-        "description": "Only needed when AGENT_KIND is zo."
+      "DISCORD_OWNER_IDS": {
+        "description": "The user IDs of the people who may use the bot, separated by commas. Right-click a person in Discord, then Copy User ID."
       },
-      "ZO_SYSTEM_API_CLIENT_SECRET": {
-        "description": "Only needed when AGENT_KIND is zo."
+      "LLM_API_BASE": {
+        "description": "The address of any OpenAI-compatible API, without `/v1`."
       },
-      "ADMIN_TOKEN": {
-        "description": "Optional bearer token for the /start endpoint."
+      "LLM_MODEL": {
+        "description": "The model name at that API."
       }
     }
   }
