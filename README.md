@@ -1,3 +1,4 @@
+
 # Computer
 
 Computer is an open source, platform-agnostic runtime for team AI agents: a
@@ -19,7 +20,7 @@ A bot is three parts behind small interfaces in `src/`:
 
 - **Agent** (`agent.ts`): whatever answers a message. Adapters wrap a hosted agent API or a model. Zo is in `src/zo/`.
 - **Stores** (`memory.ts`, `file-stores.ts`): per-person notes and session ids. File-backed stores work with no setup.
-- **Transport**: how people reach the bot. Discord is in `src/discord/`. It admits a message and calls the answerer (`answer.ts`).
+- **Transport**: how people reach the bot. Discord is in `src/discord/`. Slack is in [docs/slack-setup.md](docs/slack-setup.md). It admits a message and calls the answerer (`answer.ts`).
 
 ## License
 

@@ -16,7 +16,8 @@
     ".": "./src/index.ts",
     "./discord": "./src/discord/index.ts",
     "./http": "./src/http/index.ts",
-    "./zo": "./src/zo/index.ts"
+    "./zo": "./src/zo/index.ts",
+    "./slack": "./src/slack/index.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --test \"test/**/*.test.ts\"",
