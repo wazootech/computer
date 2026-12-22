@@ -5,6 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createAgent } from "./agent.ts";
 import { readConfig } from "./config.ts";
 import type { WorkerEnv } from "./env.ts";
+import { nobodyWarning } from "./policy.ts";
 import { createDurableStores } from "./stores.ts";
 
 /** ComputerBot is one coordination point: one socket, one queue, one set of stores. */
@@ -23,11 +24,14 @@ export class ComputerBot extends DurableObject<WorkerEnv> {
   async ensureStarted(): Promise<void> {
     if (this.stop !== undefined) return;
     const config = readConfig(this.env);
+    const warning = nobodyWarning(config.policy);
+    if (warning !== undefined) config.log(warning);
     const stores = createDurableStores(this.ctx);
     const ask = createAnswerer({
       agent: createAgent(config, this.env),
       sessions: stores.sessions,
       memory: stores.memory,
+      sessionScope: config.sessionScope,
       log: config.log,
     });
     this.stop = startDiscordBot({
@@ -35,6 +39,7 @@ export class ComputerBot extends DurableObject<WorkerEnv> {
       token: config.token,
       policy: config.policy,
       limits: config.limits,
+      recentMessages: config.recentMessages,
       ask,
       log: config.log,
       platform: "cloudflare",

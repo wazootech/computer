@@ -9,17 +9,14 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ComputerBot"] }],
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "triggers": { "crons": ["* * * * *"] },
+  // Keep settings added in the dashboard when this Worker is deployed again.
+  "keep_vars": true,
+  // The deploy button's setup page asks for each of these and accepts no blank, so list only what
+  // every new bot needs. README.md names the optional settings.
   "vars": {
-    "BOT_NAME": "computer",
-    "BOT_SYSTEM_PROMPT": "You are a concise, helpful team assistant.",
-    "AGENT_KIND": "llm",
-    "LLM_API_BASE": "https://api.openai.com",
-    "LLM_MODEL": "gpt-4o-mini",
-    "ZO_AGENT_ID": "",
     "DISCORD_GUILD_IDS": "",
-    "DISCORD_ROLE_IDS": "",
-    "DISCORD_CHANNEL_IDS": "",
     "DISCORD_OWNER_IDS": "",
-    "DISCORD_OPEN": "false",
+    "LLM_API_BASE": "https://api.openai.com",
+    "LLM_MODEL": "gpt-6-luna",
   },
 }

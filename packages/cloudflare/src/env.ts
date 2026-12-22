@@ -1,17 +1,21 @@
-type GeneratedVar =
-  | "BOT_NAME"
-  | "BOT_SYSTEM_PROMPT"
-  | "AGENT_KIND"
-  | "LLM_API_BASE"
-  | "LLM_MODEL"
-  | "ZO_AGENT_ID"
-  | "DISCORD_GUILD_IDS"
-  | "DISCORD_ROLE_IDS"
-  | "DISCORD_CHANNEL_IDS"
-  | "DISCORD_OWNER_IDS"
-  | "DISCORD_OPEN";
+/** Settings are the non-secret variables. Only a few are in wrangler.jsonc; the rest are optional. */
+export interface Settings {
+  readonly BOT_NAME?: string;
+  readonly BOT_SYSTEM_PROMPT?: string;
+  readonly AGENT_KIND?: string;
+  readonly LLM_API_BASE?: string;
+  readonly LLM_MODEL?: string;
+  readonly ZO_AGENT_ID?: string;
+  readonly DISCORD_GUILD_IDS?: string;
+  readonly DISCORD_ROLE_IDS?: string;
+  readonly DISCORD_CHANNEL_IDS?: string;
+  readonly DISCORD_OWNER_IDS?: string;
+  readonly DISCORD_OPEN?: string;
+  readonly DISCORD_RECENT_MESSAGES?: string;
+  readonly SESSION_SCOPE?: string;
+}
 
-/** Secret bindings are not generated from wrangler.jsonc, so they are named here. */
+/** SecretBindings are set at deploy time or later, never in wrangler.jsonc. */
 export interface SecretBindings {
   readonly DISCORD_TOKEN?: string;
   readonly LLM_API_KEY?: string;
@@ -21,17 +25,8 @@ export interface SecretBindings {
   readonly ADMIN_TOKEN?: string;
 }
 
-/** WorkerEnv widens the generated literal vars and adds deploy-time secrets. */
-export interface WorkerEnv extends Omit<Env, GeneratedVar>, SecretBindings {
-  BOT_NAME: string;
-  BOT_SYSTEM_PROMPT: string;
-  AGENT_KIND: string;
-  LLM_API_BASE: string;
-  LLM_MODEL: string;
-  ZO_AGENT_ID: string;
-  DISCORD_GUILD_IDS: string;
-  DISCORD_ROLE_IDS: string;
-  DISCORD_CHANNEL_IDS: string;
-  DISCORD_OWNER_IDS: string;
-  DISCORD_OPEN: string;
-}
+/**
+ * WorkerEnv takes only the Durable Object from the generated Env. `wrangler types` also lists
+ * whatever is in .dev.vars, so the generated variables differ from one machine to the next.
+ */
+export interface WorkerEnv extends Pick<Env, "BOT">, Settings, SecretBindings {}

@@ -62,14 +62,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate Worker types
-        run: npx wrangler types
-
       - name: Lint
         run: npm run lint
 
       - name: Typecheck
         run: npm run typecheck
+
+      # Following the README creates .dev.vars, which changes the generated types.
+      - name: Typecheck with local secrets
+        run: cp .dev.vars.example .dev.vars && npm run typecheck && rm .dev.vars
 
       - name: Test
         run: bun test
