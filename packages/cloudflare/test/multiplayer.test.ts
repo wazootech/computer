@@ -135,7 +135,11 @@ test("Bo follows up on Ana's question without repeating it", async () => {
 });
 
 test("the agent sees the last 10 messages, or the number you set, or none", async () => {
-  for (const [setting, expected] of [[undefined, 10], ["3", 3], ["0", 0]] as const) {
+  for (const [setting, expected] of [
+    [undefined, 10],
+    ["3", 3],
+    ["0", 0],
+  ] as const) {
     const bot = await startTemplate({ DISCORD_RECENT_MESSAGES: setting });
     try {
       for (let i = 1; i <= 12; i++) bot.add(guest, `note ${String(i)}.`);
