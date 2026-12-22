@@ -89,7 +89,7 @@ test("a deployment that sets every older variable keeps its values", () => {
 
 test("blank model settings use the defaults, and a wrong address fails by name", () => {
   const config = readConfig(env({ LLM_API_BASE: "", LLM_MODEL: " " }));
-  assert.deepEqual([config.llmApiBase, config.llmModel], ["https://api.openai.com", "gpt-4o-mini"]);
+  assert.deepEqual([config.llmApiBase, config.llmModel], ["https://api.openai.com", "gpt-6.2-sol"]);
   const autofilled = env({ LLM_API_BASE: "someone@example.com" });
   assert.throws(() => readConfig(autofilled), /^Error: LLM_API_BASE must be a web address/u);
 });

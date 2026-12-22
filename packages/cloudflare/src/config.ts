@@ -65,7 +65,7 @@ export function readConfig(env: WorkerEnv): BotConfig {
     token,
     agent,
     llmApiBase: agent === "llm" ? readApiBase(env.LLM_API_BASE) : "",
-    llmModel: setting(env.LLM_MODEL, "gpt-4o-mini"),
+    llmModel: setting(env.LLM_MODEL, "gpt-6.2-sol"),
     policy: readPolicy(env),
     recentMessages: readRecentMessages(env.DISCORD_RECENT_MESSAGES),
     sessionScope: readSessionScope(env.SESSION_SCOPE),
