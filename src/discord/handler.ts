@@ -8,6 +8,7 @@ import { NOTES_NOTICE } from "../memory.ts";
 import { limitMessage, type createRateLimiter } from "../rate-limit.ts";
 import { admit, type IncomingMessage, type Policy } from "./discord-policy.ts";
 import type { ReplyTarget } from "./discord-rest.ts";
+import type { ReadRecent } from "./history.ts";
 
 /** Rest is the part of the REST client the handler uses; tests pass a fake. */
 export interface Rest {
@@ -21,6 +22,8 @@ export interface HandlerDeps {
   readonly limiter: ReturnType<typeof createRateLimiter>;
   readonly rest: Rest;
   readonly ask: Ask;
+  /** Reads what came before a mention. Leave it out to pass the agent only the mention. */
+  readonly readRecent?: ReadRecent;
   readonly log: (...parts: unknown[]) => void;
   /** The bot's own user id, known only after READY. */
   readonly botUserId: () => string;
@@ -69,8 +72,14 @@ export function createMessageHandler(
     await queue
       .run(`${message.channel_id}:${author.id}`, async () => {
         try {
-          const text = admitted.question;
-          const answer = await ask({ text, conversationId: message.channel_id, speaker, announce });
+          const answer = await ask({
+            text: admitted.question,
+            conversationId: message.channel_id,
+            speaker,
+            messageId: message.id,
+            recent: await deps.readRecent?.(message),
+            announce,
+          });
           const parts = await rest.reply(message, answer || (deps.emptyAnswer ?? "(no answer)"));
           log(`answered ${message.id} in ${message.channel_id} (${String(parts)} part(s))`);
         } catch (error) {

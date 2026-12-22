@@ -1,7 +1,8 @@
-/** The few Discord REST calls the transport needs: post a reply, and show a typing indicator. */
+/** The few Discord REST calls the transport needs: post a reply, show typing, and read. */
 const MAX_REPLY_CHARS = 1900;
 const MAX_REPLY_PARTS = 8;
 const TYPING_REFRESH_MS = 8_000;
+const READ_TIMEOUT_MS = 5_000;
 
 /** chunkReply splits a reply into Discord-sized parts, preferring line and word boundaries. */
 export function chunkReply(text: string, size = MAX_REPLY_CHARS): readonly string[] {
@@ -32,25 +33,36 @@ export interface ReplyTarget {
   readonly guild_id?: string;
 }
 
-/** createRest returns the REST calls the transport makes: reply and keep typing. */
+/** createRest returns the REST calls the transport makes: reply, keep typing, and get. */
 export function createRest(options: RestOptions) {
   const doFetch = options.fetch ?? fetch;
   const base = (options.base ?? "https://discord.com/api/v10").replace(/\/$/u, "");
 
-  async function post(path: string, body?: unknown): Promise<void> {
+  async function send(method: string, path: string, init: RequestInit): Promise<Response> {
     const response = await doFetch(`${base}${path}`, {
-      method: "POST",
+      method,
       headers: {
         authorization: `Bot ${options.token}`,
         "content-type": "application/json",
         "user-agent": "Computer (https://github.com/wazootech/computer, 0.0.0)",
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...init,
     });
     if (!response.ok)
       throw new Error(
-        `discord POST ${path} -> ${String(response.status)} ${(await response.text()).slice(0, 200)}`,
+        `discord ${method} ${path} -> ${String(response.status)} ${(await response.text()).slice(0, 200)}`,
       );
+    return response;
+  }
+
+  async function post(path: string, body?: unknown): Promise<void> {
+    await send("POST", path, body === undefined ? {} : { body: JSON.stringify(body) });
+  }
+
+  /** Reads one path. It gives up after a few seconds, so a slow read cannot hold up an answer. */
+  async function get(path: string): Promise<unknown> {
+    const response = await send("GET", path, { signal: AbortSignal.timeout(READ_TIMEOUT_MS) });
+    return response.json();
   }
 
   /** Replies to a message. The first part threads onto it, and nothing in the text can ping anyone. */
@@ -84,5 +96,5 @@ export function createRest(options: RestOptions) {
     };
   }
 
-  return { post, reply, keepTyping };
+  return { post, get, reply, keepTyping };
 }

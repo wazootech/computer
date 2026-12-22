@@ -3,7 +3,8 @@
  * default-deny policy and hands each one to an answerer. The answerer, and so the agent and the
  * stores, come from the caller; this file knows only Discord.
  *
- * The application needs the Message Content intent, which makes a mention's text readable.
+ * The application needs the Message Content intent: Discord refuses the connection without it, and
+ * it makes earlier messages readable, which do not mention the bot.
  */
 import type { Ask } from "../answer.ts";
 import { createRateLimiter, type RateLimits } from "../rate-limit.ts";
@@ -11,6 +12,7 @@ import type { IncomingMessage, Policy } from "./discord-policy.ts";
 import { createRest } from "./discord-rest.ts";
 import { startGateway } from "./gateway-client.ts";
 import { createMessageHandler } from "./handler.ts";
+import { createHistoryReader, DEFAULT_RECENT_MESSAGES } from "./history.ts";
 
 // GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT (privileged: enable it on the application).
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 15);
@@ -23,6 +25,11 @@ export interface DiscordBotOptions {
   readonly policy: Policy;
   readonly limits: RateLimits;
   readonly ask: Ask;
+  /**
+   * How many earlier messages from the same channel or thread the agent sees, from 0 to 100, plus
+   * the message being replied to. Defaults to 10; 0 turns both off.
+   */
+  readonly recentMessages?: number;
   readonly log: (...parts: unknown[]) => void;
   /** IDENTIFY os value; defaults to the host platform, or "cloudflare" in Workers. */
   readonly platform?: string;
@@ -35,11 +42,18 @@ export interface DiscordBotOptions {
 export function startDiscordBot(options: DiscordBotOptions): () => void {
   const { name, log } = options;
   let botUserId = "";
+  const rest = createRest({ token: options.token, base: options.apiBase });
   const handle = createMessageHandler({
     policy: options.policy,
     limiter: createRateLimiter(options.limits),
-    rest: createRest({ token: options.token, base: options.apiBase }),
+    rest,
     ask: options.ask,
+    readRecent: createHistoryReader({
+      get: rest.get,
+      limit: options.recentMessages ?? DEFAULT_RECENT_MESSAGES,
+      botUserId: () => botUserId,
+      log,
+    }),
     log,
     botUserId: () => botUserId,
   });
