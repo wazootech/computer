@@ -35,6 +35,16 @@ Deploy your own Computer-based Discord bot to your Cloudflare account. You need 
 1. **Deploy, then wait.** Cloudflare can take up to about 15 minutes to run the bot for the first time. You do not need to do anything.
 1. **Mention the bot** in your server: `@YourBot hello`.
 
+## Use it together
+
+When someone mentions the bot, it sees the last 10 messages in that channel or thread and who wrote each one. So one person can ask, and another can follow up without repeating the question.
+
+At first, only the people in `DISCORD_OWNER_IDS` get answers. To let more people in, [change one of these settings](#change-settings-later):
+
+- **A few people:** add their user IDs to `DISCORD_OWNER_IDS`.
+- **A team:** set `DISCORD_ROLE_IDS` to a role they share.
+- **The whole server:** set `DISCORD_OPEN` to `"true"`. You pay for everyone's questions.
+
 ## Choose a model
 
 The default, `gpt-6-luna`, is OpenAI's low-cost model. For harder questions, try `gpt-6.2-sol`, which costs about 20 times as much.
