@@ -1,9 +1,4 @@
-# Copy to .dev.vars for local development, or fill these in the deploy setup page.
+# Copy to .dev.vars for local development. The deploy button's setup page asks for each name here,
+# so keep optional secrets out. README.md lists them.
 DISCORD_TOKEN=
 LLM_API_KEY=
-# Only needed when AGENT_KIND is "zo":
-ZO_WORKSPACE_ID=
-ZO_SYSTEM_API_CLIENT_ID=
-ZO_SYSTEM_API_CLIENT_SECRET=
-# Optional: protects POST /start with "Authorization: Bearer <token>".
-ADMIN_TOKEN=
