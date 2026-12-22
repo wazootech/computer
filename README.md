@@ -13,6 +13,53 @@ The runtime is published on npm as `@wazootech/computer`. The remaining plan is 
 
 The [Cloudflare template](packages/cloudflare/README.md) deploys a Discord bot in one click. It uses a Durable Object for the Gateway socket, notes and sessions, and picks between any OpenAI-compatible chat API (`@wazootech/computer/http`) and Wazoo Zo (`@wazootech/computer/zo`). Its policy is default-deny until you allowlist guilds, roles, channels or owners.
 
+## Use it as a library
+
+```sh
+npm install @wazootech/computer@next
+```
+
+It has no dependencies and runs on Node.js 22 or later, Bun and Deno. This is a whole Discord bot:
+
+```ts
+import { createAnswerer, createFileMemoryStore, createFileSessionStore } from "@wazootech/computer";
+import { startDiscordBot } from "@wazootech/computer/discord";
+import { createHttpAgent } from "@wazootech/computer/http";
+
+const log = console.log;
+
+const agent = createHttpAgent({
+  id: "my-bot",
+  apiBase: "https://api.openai.com",
+  apiKey: process.env.LLM_API_KEY ?? "",
+  model: "gpt-6-luna",
+  system: "You are a concise, helpful team assistant.",
+});
+
+startDiscordBot({
+  name: "my-bot",
+  token: process.env.DISCORD_TOKEN ?? "",
+  // Nobody gets an answer until you list your server, and the people or roles that may ask.
+  policy: {
+    guildIds: ["YOUR_SERVER_ID"],
+    ownerIds: ["YOUR_USER_ID"],
+    roleIds: [],
+    channelIds: [],
+    open: false,
+  },
+  limits: { gapMs: 2_000, perPersonPerHour: 60, totalPerHour: 1_000 },
+  ask: createAnswerer({
+    agent,
+    sessions: createFileSessionStore("./data/sessions.json", log),
+    memory: createFileMemoryStore("./data/notes"),
+    log,
+  }),
+  log,
+});
+```
+
+To create the Discord application and find the IDs, follow steps 1 to 5 of the [template's guide](packages/cloudflare/README.md#set-up-a-bot).
+
 ## How it fits together
 
 A bot is three parts behind small interfaces in `src/`:
