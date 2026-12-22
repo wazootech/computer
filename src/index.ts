@@ -3,7 +3,13 @@
  * admit messages and call an answerer; adapters supply the Agent and the stores.
  */
 export type { Agent, AgentReply } from "./agent.ts";
-export { createAnswerer, type AnswerDeps, type Ask, type Question } from "./answer.ts";
+export {
+  createAnswerer,
+  type AnswerDeps,
+  type Ask,
+  type Question,
+  type SessionScope,
+} from "./answer.ts";
 export {
   createFileMemoryStore,
   createFileSessionStore,
@@ -20,4 +26,17 @@ export {
   splitMemory,
 } from "./memory.ts";
 export { createRateLimiter, limitMessage, type RateLimits, type Verdict } from "./rate-limit.ts";
-export { cleanName, type Speaker, speakerHeader, withSpeaker } from "./speaker.ts";
+export {
+  MAX_RECENT_CHARS,
+  MAX_REPLY_TARGET_CHARS,
+  quoteRecent,
+  type RecentContext,
+  type RecentMessage,
+} from "./recent.ts";
+export {
+  cleanName,
+  type QuestionContext,
+  type Speaker,
+  speakerHeader,
+  withSpeaker,
+} from "./speaker.ts";

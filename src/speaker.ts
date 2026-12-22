@@ -33,17 +33,46 @@ export function speakerHeader(speaker: Speaker): string {
   return `[from ${cleanName(speaker.name ?? "")} | ${cleanName(speaker.platform)} id ${speaker.id}]`;
 }
 
+const HEADER_LOOKALIKE =
+  /\[\s*(from|notes|shared\s+session|recent\s+messages|end\s+(?:notes|recent\s+messages))\b/giu;
+
 /** stripHeaderLookalikes neutralizes text that imitates a runtime header. */
 export function stripHeaderLookalikes(text: string): string {
-  return text.replace(/\[\s*(from|notes|end notes)\b/giu, "($1");
+  return text.replace(HEADER_LOOKALIKE, "($1");
 }
 
-/** withSpeaker is the question as the agent receives it: header, notes, then the words. */
-export function withSpeaker(speaker: Speaker, question: string, notes = ""): string {
-  const trimmed = notes.trim();
-  const known =
-    trimmed.length === 0
-      ? "[notes: none yet]"
-      : `[notes]\n${stripHeaderLookalikes(trimmed)}\n[end notes]`;
-  return `${speakerHeader(speaker)}\n${known}\n${stripHeaderLookalikes(question)}`;
+/** QuestionContext is what the runtime puts between the header and the question. */
+export interface QuestionContext {
+  /** The speaker's notes. */
+  readonly notes?: string;
+  /** Several people share this session, so it carries nobody's notes. */
+  readonly shared?: boolean;
+  /** The block from quoteRecent, already made safe to show. */
+  readonly recent?: string;
+}
+
+const SHARED_SESSION =
+  "[shared session: several people write here, and each message names its author. Notes about people are off.]";
+
+function notesBlock(context: QuestionContext): string {
+  if (context.shared === true) return SHARED_SESSION;
+  const notes = (context.notes ?? "").trim();
+  if (notes.length === 0) return "[notes: none yet]";
+  return `[notes]\n${stripHeaderLookalikes(notes)}\n[end notes]`;
+}
+
+/** withSpeaker is the question as the agent receives it: header, notes, recent messages, then the words. */
+export function withSpeaker(
+  speaker: Speaker,
+  question: string,
+  context: QuestionContext | string = {},
+): string {
+  const given = typeof context === "string" ? { notes: context } : context;
+  const recent = given.recent === undefined ? [] : [given.recent];
+  return [
+    speakerHeader(speaker),
+    notesBlock(given),
+    ...recent,
+    stripHeaderLookalikes(question),
+  ].join("\n");
 }
