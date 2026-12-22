@@ -14,7 +14,7 @@ export interface Policy {
   readonly open: boolean;
 }
 
-/** IncomingMessage is the part of a Discord MESSAGE_CREATE event that admission reads. */
+/** IncomingMessage is the part of a Discord message that the transport reads. */
 export interface IncomingMessage {
   readonly id: string;
   readonly channel_id: string;
@@ -28,6 +28,11 @@ export interface IncomingMessage {
   };
   readonly member?: { readonly roles?: readonly string[] };
   readonly webhook_id?: string;
+  /** Discord's message type: 0 is a post, 19 a reply. */
+  readonly type?: number;
+  readonly message_reference?: { readonly message_id?: string; readonly channel_id?: string };
+  /** The message this one replies to. Null when it was deleted, absent when not sent along. */
+  readonly referenced_message?: IncomingMessage | null;
 }
 
 /** admit returns the question with the mention stripped, or null when the message is not admitted. */
