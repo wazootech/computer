@@ -36,6 +36,7 @@ function setup(messages: object[] | Error, over: Partial<Policy> = {}) {
         ];
       if (path.endsWith("/threads/active"))
         return { threads: [{ id: "hidden", last_message_id: idAt(NOW - 1000) }] };
+      if (path.endsWith("/members/gone")) throw new Error("404");
       if (path.includes("/members/")) return { roles: ["staff"] };
       if (path.startsWith("/channels/hidden")) throw new Error("403");
       if (messages instanceof Error) throw messages;
@@ -98,4 +99,17 @@ test("a failed read is logged and never thrown", async () => {
     log: (...parts) => lines.push(parts.join(" ")),
   })(NOW);
   assert.match(lines.join("\n"), /could not catch up.*offline/u);
+});
+
+test("one person who left does not cost the others their answer", async () => {
+  const { catchUp, got, lines } = setup([asks(idAt(NOW), "gone"), asks(idAt(NOW, 1), "42")]);
+  await catchUp(NOW);
+  assert.deepEqual(
+    got.map(({ author, member }) => [author?.id, member?.roles]),
+    [
+      ["gone", undefined],
+      ["42", ["staff"]],
+    ],
+  );
+  assert.match(lines.join("\n"), /roles of gone: Error: 404/u);
 });

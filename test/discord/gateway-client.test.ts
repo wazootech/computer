@@ -133,3 +133,15 @@ test("reports a gap once a new session replaces a lost one, but not after a resu
     mock.timers.reset();
   }
 });
+
+test("a live session that Discord ends counts as a gap", () => {
+  const gaps: number[] = [];
+  const { socket, stop } = start({ onGap: (since) => gaps.push(since) });
+  const ready = { op: 0, s: 1, t: "READY", d: { session_id: "s", user: { id: "9" } } };
+  socket.receive({ op: 10, d: { heartbeat_interval: 1_000_000 } });
+  socket.receive(ready);
+  socket.receive({ op: 9, d: false });
+  socket.receive(ready);
+  assert.equal(gaps.length, 1);
+  stop();
+});

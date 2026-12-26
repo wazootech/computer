@@ -112,6 +112,8 @@ export function startGateway(options: GatewayOptions): () => void {
         log(invalidLine(frame.d === true, state.resumePending));
         state.resumePending = false;
         if (frame.d !== true) {
+          // Discord can end a live session too, and nothing would replay what comes next.
+          if (state.session !== null) state.quietSince ??= state.heardAt;
           state.session = null;
           state.sequence = null;
         }
