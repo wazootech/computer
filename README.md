@@ -9,11 +9,9 @@ The runtime is published on npm as `@wazootech/computer`. The remaining plan is 
 - **Owner:** [@EthanThatOneKid](https://github.com/EthanThatOneKid)
 - **Setup, check, and test:** `pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm test`
 
-## Run one
-
-The [Cloudflare template](packages/cloudflare/README.md) deploys a Discord bot in one click. It uses a Durable Object for the Gateway socket, notes and sessions, and picks between any OpenAI-compatible chat API (`@wazootech/computer/http`) and Wazoo Zo (`@wazootech/computer/zo`). Its policy is default-deny until you allowlist guilds, roles, channels or owners.
-
 ## Use it as a library
+
+Run it on any host that stays on, with a disk for its memory. Wazoo runs its own three Discord bots this way.
 
 ```sh
 npm install @wazootech/computer@next
@@ -65,6 +63,10 @@ startDiscordBot({
 ```
 
 To create the Discord application and find the IDs, follow steps 1 to 5 of the [template's guide](packages/cloudflare/README.md#set-up-a-bot).
+
+## Deploy to Cloudflare instead
+
+If you would rather not run a host, the [Cloudflare template](packages/cloudflare/README.md) deploys a Discord bot with one click. A Durable Object holds the connection to Discord, the notes and the sessions. It works with any OpenAI-compatible chat API or with Zo, and answers nobody until you list who may ask. It does not keep a history of past conversations yet.
 
 ## How it fits together
 
