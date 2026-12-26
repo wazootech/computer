@@ -36,8 +36,9 @@ export const MAX_REPLY_TARGET_CHARS = 2000;
 
 const IF_MISSING =
   "If the question refers to earlier discussion that is not here or earlier in this session, say that you cannot see it instead of guessing.";
+// Offering this next to IF_MISSING made the agent give up instead of asking half of the time.
 const OFFER =
-  "To read further back in this conversation, reply with only <read_earlier/>, and you will get the messages before these ones. Do that before you act on a discussion whose start you cannot see.";
+  "There are older messages that you have not been shown. If the question refers to anything that is not here or earlier in this session, reply with only <read_earlier/> and you will get them before you answer. Do that first: never say that you cannot see something, and never guess, before you have read further back.";
 const INCOMPLETE = "Some earlier messages could not be read.";
 const INTRO = [
   "[recent messages]",
@@ -70,7 +71,7 @@ function quoteMessage(message: RecentMessage): string {
 
 /** quoteRecent is what the agent sees above the question: the messages, or why there are none. */
 export function quoteRecent({ messages, incomplete = false, earlier }: RecentContext): string {
-  const missing = earlier === undefined ? IF_MISSING : `${OFFER} ${IF_MISSING}`;
+  const missing = earlier === undefined ? IF_MISSING : OFFER;
   if (messages.length === 0)
     return `[recent messages: ${incomplete ? INCOMPLETE : "none that are new to this session."} ${missing}]`;
   const notes = incomplete ? [INCOMPLETE, missing] : [missing];
