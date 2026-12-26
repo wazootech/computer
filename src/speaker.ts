@@ -45,6 +45,8 @@ export function stripHeaderLookalikes(text: string): string {
 export interface QuestionContext {
   /** The speaker's notes. */
   readonly notes?: string;
+  /** The notes could not be read this time, so the agent must not assume there are none. */
+  readonly notesUnreadable?: boolean;
   /** Several people share this session, so it carries nobody's notes. */
   readonly shared?: boolean;
   /** The block from quoteRecent, already made safe to show. */
@@ -56,6 +58,7 @@ const SHARED_SESSION =
 
 function notesBlock(context: QuestionContext): string {
   if (context.shared === true) return SHARED_SESSION;
+  if (context.notesUnreadable === true) return "[notes: could not be read this time]";
   const notes = (context.notes ?? "").trim();
   if (notes.length === 0) return "[notes: none yet]";
   return `[notes]\n${stripHeaderLookalikes(notes)}\n[end notes]`;

@@ -28,8 +28,10 @@ export function createFileMemoryStore(directory: string): MemoryStore {
     async load(personId) {
       try {
         return (await readFile(path(personId), "utf8")).slice(0, MAX_NOTES_CHARS);
-      } catch {
-        return "";
+      } catch (error) {
+        // Only a missing file means no notes. Any other failure must not look like a new person.
+        if ((error as { code?: string }).code === "ENOENT") return "";
+        throw error;
       }
     },
     async save(personId, notes) {

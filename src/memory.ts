@@ -8,7 +8,7 @@ import type { Agent } from "./agent.ts";
 
 /** MemoryStore keeps one short text of notes per person. */
 export interface MemoryStore {
-  /** Returns the notes, or "" when there are none. */
+  /** Returns the notes, or "" when there are none. Rejects when they could not be read. */
   load(personId: string): Promise<string>;
   save(personId: string, notes: string): Promise<void>;
 }
