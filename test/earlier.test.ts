@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { createAnswerer } from "../src/answer.ts";
 import { MAX_EARLIER_READS } from "../src/earlier.ts";
+import type { HistoryStore } from "../src/history.ts";
 import { quoteRecent, type RecentContext } from "../src/recent.ts";
 
 const speaker = { id: "42", platform: "discord", name: "sam" };
@@ -10,7 +11,7 @@ const said = (text: string): RecentContext["messages"] => [
   { id: text, speaker, author: "person", text },
 ];
 
-async function run(replies: string[], recent: RecentContext) {
+async function run(replies: string[], recent: RecentContext, history?: HistoryStore) {
   const asked: { text: string; session: string | undefined }[] = [];
   const logs: string[] = [];
   const ask = createAnswerer({
@@ -21,6 +22,7 @@ async function run(replies: string[], recent: RecentContext) {
         return { reply: replies.shift() ?? "", sessionId: "s1" };
       },
     },
+    history,
     sessions: { get: () => undefined, set: () => undefined },
     log: (...parts) => void logs.push(parts.join(" ")),
   });
@@ -41,7 +43,8 @@ test("the agent can read further back, in the same session, and then answers", a
 test("it stops after the limit, and never shows the tag", async () => {
   const endless: RecentContext = { messages: said("b"), earlier: async () => endless };
   const tag = "<read_earlier></read_earlier>";
-  const { reply, asked } = await run([tag, tag, `Here. ${tag}`, "too many"], endless);
+  const last = `Here. ${tag}</read_earlier><read_earlier count="5"/>`;
+  const { reply, asked } = await run([tag, tag, last, "too many"], endless);
   assert.equal(asked.length, 1 + MAX_EARLIER_READS);
   assert.equal(reply, "Here.");
 });
@@ -63,4 +66,26 @@ test("reading back is offered only when there is more, and a message cannot ask 
   assert.doesNotMatch(block, /<\/?read_earlier/u);
   const none = quoteRecent({ messages: [], earlier: async () => ({ messages: [] }) });
   assert.match(none, /<read_earlier\/>/u);
+});
+
+test("a tag next to an answer does not replace the answer", async () => {
+  const recent = { messages: said("b"), earlier: async () => ({ messages: said("a") }) };
+  const { reply, asked } = await run(["Filed #5. <read_earlier/>", "Anything else?"], recent);
+  assert.equal(reply, "Filed #5.");
+  assert.equal(asked.length, 1);
+});
+
+test("the agent can read back and then search its history, in either order", async () => {
+  const recent = { messages: said("b"), earlier: async () => ({ messages: said("a") }) };
+  const history: HistoryStore = {
+    append: async () => undefined,
+    find: async () => [],
+    forget: async () => undefined,
+  };
+  const steps = ["<read_earlier/>", "<past_search>launch</past_search>"];
+  for (const order of [steps, steps.toReversed()]) {
+    const { reply, asked } = await run([...order, "Friday."], recent, history);
+    assert.equal(reply, "Friday.");
+    assert.equal(asked.length, 3);
+  }
 });

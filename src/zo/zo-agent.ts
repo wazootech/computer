@@ -13,6 +13,7 @@ const DEFAULT_API = "https://api.zo.computer/zo-system-api";
 const POLL_MS = 2_000;
 const TURN_TIMEOUT_MS = 180_000;
 const MAX_PAGES = 10;
+const MAX_READS = 3;
 
 /** ZoClient calls Zo actions and runs one agent turn at a time. */
 export interface ZoClient {
@@ -71,7 +72,9 @@ export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
         { session_id: sessionId },
         cursor ? { cursor } : undefined,
       );
-      items.push(...history.items);
+      // Items that arrive between two pages can push some onto both.
+      const known = new Set(items.map(({ seq }) => seq));
+      items.push(...history.items.filter(({ seq }) => seq === undefined || !known.has(seq)));
       const turn = turnOf(items, messageId);
       if (turn !== undefined) return items.filter((item) => item.turn_id === turn);
       cursor = history.next_cursor;
@@ -81,7 +84,6 @@ export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
   }
 
   async function ask(agentId: string, text: string, sessionId?: string) {
-    const sentAt = now();
     const sent = await call<{ session_id: string; message_id: string }>("zo.agent.send", {
       agent_id: agentId,
       content: [{ type: "text", text }],
@@ -89,17 +91,26 @@ export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
       priority: "queue",
       ...(sessionId === undefined ? {} : { session_id: sessionId }),
     });
-    let checked: string | null | undefined;
-    while (now() - sentAt < TURN_TIMEOUT_MS) {
+    let since = now();
+    let latest: string | undefined;
+    let reads = 0;
+    while (now() - since < TURN_TIMEOUT_MS) {
       await sleep(POLL_MS);
       const { last_turn_ended_at: ended } = await call<SessionRow>("zo.agent_session.get", {
         session_id: sent.session_id,
       });
-      if (!ended || ended === checked) continue;
+      if (!ended) continue;
+      if (ended !== latest) {
+        latest = ended;
+        reads = 0;
+        since = now(); // the turn ahead of this one is over, so this one gets its full time
+      }
+      // Read again a few times, in case the history is slower to show the end than the session.
+      if (reads === MAX_READS) continue;
+      reads += 1;
       // The turn that ended may be an older one, so look for the one that read this message.
       const turn = await readTurn(sent.session_id, sent.message_id);
       const end = turn.find((item) => item.kind === "turn_ended");
-      checked = ended;
       if (end === undefined) continue;
       if (end.outcome !== "completed")
         throw callError("zo.agent turn", 0, end.outcome ?? "unknown");

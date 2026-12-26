@@ -34,7 +34,7 @@ export function speakerHeader(speaker: Speaker): string {
 }
 
 const HEADER_LOOKALIKE =
-  /\[\s*(from|notes|shared\s+session|recent\s+messages|past\s+conversations|end\s+(?:notes|recent\s+messages|past\s+conversations))\b/giu;
+  /\[\s*(from|notes|shared\s+session|(?:recent|earlier)\s+messages|past\s+conversations|end\s+(?:notes|(?:recent|earlier)\s+messages|past\s+conversations))\b/giu;
 
 /** stripHeaderLookalikes neutralizes text that imitates a runtime header. */
 export function stripHeaderLookalikes(text: string): string {

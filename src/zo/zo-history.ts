@@ -2,6 +2,7 @@
 export interface HistoryItem {
   readonly kind?: string;
   readonly turn_id?: string;
+  readonly seq?: number;
   /** How the turn ended, on a `turn_ended` item. */
   readonly outcome?: string | null;
   readonly updates?: readonly {

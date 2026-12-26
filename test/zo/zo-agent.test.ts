@@ -132,6 +132,12 @@ test("a turn whose tool calls fill several pages is still found, and one that fa
   assert.equal((await late.client.ask("a", "next", "s1")).reply, "re: next");
 });
 
+test("a question gets its full time after a slow turn ahead of it, also if history lags", async () => {
+  const { client } = fakeZo({ slow: { ms: 300_000 }, next: { ms: 150_000 } }, 100, 1);
+  await assert.rejects(client.ask("a", "slow", "s1"), /timed_out/u);
+  assert.equal((await client.ask("a", "next", "s1")).reply, "re: next");
+});
+
 test("createZoAgent asks through the client with its agent id", async () => {
   const calls: unknown[][] = [];
   const client = {

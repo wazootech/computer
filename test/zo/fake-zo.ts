@@ -17,8 +17,9 @@ interface Work {
 }
 
 /** fakeZo returns a client whose agent answers "re: <question>", and the calls it received. */
-export function fakeZo(work: Record<string, Work>, pageSize = 100) {
+export function fakeZo(work: Record<string, Work>, pageSize = 100, lag = 0) {
   let clock = 1_000_000;
+  const read = new Map<string, number>();
   const calls: { action: string; workspace?: string; auth?: string; priority?: string }[] = [];
   const turns: { id: string; asked: string; starts: number; ends: number; work: Work }[] = [];
   const ended = () => turns.filter(({ ends }) => ends <= clock);
@@ -59,6 +60,10 @@ export function fakeZo(work: Record<string, Work>, pageSize = 100) {
       const last = ended().at(-1);
       return { last_turn_ended_at: last ? new Date(last.ends).toISOString() : null };
     }
+    // For the first `lag` reads after a turn ends, the history does not show its end.
+    const last = ended().at(-1)?.id ?? "";
+    read.set(last, (read.get(last) ?? 0) + 1);
+    if ((read.get(last) ?? 0) <= lag) return { items: [], next_cursor: null };
     const next = cursor + pageSize;
     return {
       items: items().slice(cursor, next),

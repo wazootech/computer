@@ -4,7 +4,7 @@
  */
 import type { RecentContext, RecentMessage } from "../recent.ts";
 import { REPLY, type IncomingMessage } from "./discord-policy.ts";
-import { linkParts, toRecent } from "./message.ts";
+import { linkParts, THREAD_STARTER, toRecent } from "./message.ts";
 
 /** DEFAULT_RECENT_MESSAGES is how many earlier messages the agent sees unless configured. */
 export const DEFAULT_RECENT_MESSAGES = 10;
@@ -57,7 +57,10 @@ export function createHistoryReader(deps: HistoryDeps): ReadRecent {
     if (message.type !== REPLY || reference?.message_id === undefined) return null;
     if ((reference.channel_id ?? message.channel_id) !== message.channel_id) return null;
     // Discord sends the message along; null means it was deleted.
-    if (message.referenced_message !== undefined) return message.referenced_message;
+    const target = message.referenced_message;
+    // It leaves out what a thread's first entry points at, so that one is read again.
+    const isBareStarter = target?.type === THREAD_STARTER && !target.referenced_message;
+    if (target !== undefined && !isBareStarter) return target;
     const path = `/channels/${message.channel_id}/messages/${reference.message_id}`;
     return (await get(path)) as IncomingMessage;
   }
@@ -102,8 +105,10 @@ export function createHistoryReader(deps: HistoryDeps): ReadRecent {
       readTarget(message).catch(failed(`the message ${message.id} replies to`)),
     ]);
     const older = target && !window.some(({ id }) => id === target.id) ? [target] : [];
+    const messages = describe([...older, ...window], target?.id);
+    if (target && !messages.some(({ isReplyTarget }) => isReplyTarget)) incomplete = true;
     return {
-      messages: describe([...older, ...window], target?.id),
+      messages,
       incomplete,
       ...before(message.channel_id, window, limit),
     };

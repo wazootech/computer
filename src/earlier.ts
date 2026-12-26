@@ -9,12 +9,16 @@ import { type RecentContext, showEarlier } from "./recent.ts";
 /** MAX_EARLIER_READS is how many times one question may read further back. */
 export const MAX_EARLIER_READS = 2;
 
-const READ_EARLIER = /<\s*read_earlier\s*\/?\s*>(?:\s*<\s*\/\s*read_earlier\s*>)?/giu;
+const READ_EARLIER =
+  /<\s*read_earlier\b[^>]*>(?:[^<]{0,200}<\s*\/\s*read_earlier\s*>)?|<\s*\/\s*read_earlier\s*>/giu;
 
-/** splitEarlier takes the request for earlier messages out of a reply. */
+/**
+ * splitEarlier takes the tag out of a reply. Only a reply that is nothing but the tag asks to read
+ * further back. Anything next to it is an answer, which a second reply would replace.
+ */
 export function splitEarlier(reply: string): { visible: string; wanted: boolean } {
   const visible = reply.replace(READ_EARLIER, "").trim();
-  return { visible, wanted: visible !== reply.trim() };
+  return { visible, wanted: visible === "" && reply.trim() !== "" };
 }
 
 /** readBack answers the agent's requests for earlier messages, then returns its final reply. */
@@ -38,5 +42,5 @@ export async function readBack(
     answered = await agent.ask(showEarlier(earlier, more), answered.sessionId);
     if (!more) break;
   }
-  return { ...answered, reply: splitEarlier(answered.reply).visible };
+  return answered;
 }

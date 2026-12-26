@@ -4,7 +4,7 @@
  * about Discord, Zo, or any other platform.
  */
 import type { Agent } from "./agent.ts";
-import { readBack } from "./earlier.ts";
+import { readBack, splitEarlier } from "./earlier.ts";
 import type { SessionStore } from "./file-stores.ts";
 import { type Audience, type HistoryStore, splitHistory } from "./history.ts";
 import { createHistoryTurns } from "./history-turn.ts";
@@ -125,13 +125,20 @@ export function createAnswerer(deps: AnswerDeps): Ask {
       recent: quoted,
     };
     let answered = await agent.ask(withSpeaker(q.speaker, q.text, context), turn.sessionId);
-    const found = await past?.lookUp(q, answered.reply);
-    if (found !== undefined) answered = await agent.ask(found, answered.sessionId);
+    const search = async (): Promise<boolean> => {
+      const found = await past?.lookUp(q, answered.reply);
+      if (found !== undefined) answered = await agent.ask(found, answered.sessionId);
+      return found !== undefined;
+    };
+    const searched = await search();
     answered = await readBack(agent, answered, q.recent, log);
+    if (!searched) await search();
     sessions.set(key, answered.sessionId);
     views.record(turn, answered.sessionId);
     const split = past && splitHistory(answered.reply);
-    const { visible, notes: updated } = splitMemory(split?.visible ?? answered.reply);
+    const { visible, notes: updated } = splitMemory(
+      splitEarlier(split?.visible ?? answered.reply).visible,
+    );
     // An empty notes block is how an agent says the person asked to be forgotten.
     if (updated === "") return forget(q, visible);
     void past?.record(q, split?.summary);

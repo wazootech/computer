@@ -148,14 +148,18 @@ test("leaves out the bot's own notes notice, in whichever words it uses", async 
 
 test("a reply to a thread's first entry marks the message it shows", async () => {
   const starter = post("s1", "", { type: 21, referenced_message: post("p1", "the topic") });
-  const { read } = setup({ [WINDOW]: [starter] });
+  const entry = "/channels/c1/messages/s1";
   // Discord leaves the message the entry points at out of a reply to it.
   const referenced_message = post("s1", "", { type: 21 });
-  const recent = await read(post("m9", "?", { ...replyTo("s1"), referenced_message }));
-  assert.deepEqual(
-    recent?.messages.map(({ text, isReplyTarget }) => [text, isReplyTarget]),
-    [["the topic", true]],
-  );
+  const question = post("m9", "?", { ...replyTo("s1"), referenced_message });
+  // In a long thread, the first entry is no longer among the recent messages.
+  for (const window of [[starter], []]) {
+    const recent = await setup({ [WINDOW]: window, [entry]: starter }).read(question);
+    const shown = recent?.messages.map(({ text, isReplyTarget }) => [text, isReplyTarget]);
+    assert.deepEqual(shown, [["the topic", true]]);
+  }
+  const lost = await setup({ [WINDOW]: [], [entry]: referenced_message }).read(question);
+  assert.equal(lost?.incomplete, true);
 });
 
 test("reads further back in the same channel, until it reaches the start", async () => {
