@@ -5,6 +5,7 @@ import type { Question } from "../../src/answer.ts";
 import { NOTES_NOTICE } from "../../src/memory.ts";
 import { createRateLimiter } from "../../src/rate-limit.ts";
 import { createMessageHandler } from "../../src/discord/handler.ts";
+import { DEFAULT_WORDING } from "../../src/discord/wording.ts";
 
 const BOT = "900";
 const policy = { guildIds: ["g1"], roleIds: [], channelIds: [], ownerIds: [], open: true };
@@ -75,12 +76,20 @@ test("posts the notes notice after the answer", async () => {
   assert.deepEqual(replies, ["answer", NOTES_NOTICE]);
 });
 
-test("a failed answer posts nothing and does not throw", async () => {
-  const { handle, replies } = setup(async () => {
+test("says so when an answer failed, once and after no other line", async () => {
+  const { handle, replies, asked } = setup(async () => {
     throw new Error("agent down");
   });
   await handle(message("m1"));
-  assert.deepEqual(replies, []);
+  assert.deepEqual(replies, [DEFAULT_WORDING.failedAnswer]);
+  assert.equal(asked.length, 1); // never retried: the agent may already have acted
+});
+
+test("a failed answer does not throw when Discord is down too", async () => {
+  const reply = async () => Promise.reject(new Error("discord down"));
+  const rest = { reply, keepTyping: () => () => undefined };
+  const { handle } = setup(async () => Promise.reject(new Error("agent down")), 0, { rest });
+  await handle(message("m1"));
 });
 
 test("a bot can use its own words for what it says without the agent", async () => {

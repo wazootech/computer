@@ -6,6 +6,8 @@ import { limitMessage } from "../rate-limit.ts";
 export interface Wording {
   /** Posted when the agent returns nothing. */
   readonly emptyAnswer: string;
+  /** Posted when the agent failed or took too long. It may have done part of the work. */
+  readonly failedAnswer: string;
   /** Posted once, after a person's first notes are saved. */
   readonly notesNotice: string;
   /** Posted when a person asks again too soon. */
@@ -19,6 +21,7 @@ export interface Wording {
 /** DEFAULT_WORDING is used for every line a bot does not set. */
 export const DEFAULT_WORDING: Wording = {
   emptyAnswer: "(no answer)",
+  failedAnswer: "Something went wrong and I could not finish that. Please ask me again.",
   notesNotice: NOTES_NOTICE,
   tooSoon: limitMessage("gap"),
   personLimit: limitMessage("person"),

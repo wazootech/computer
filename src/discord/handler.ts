@@ -98,6 +98,8 @@ export function createMessageHandler(
           log(`answered ${message.id} in ${message.channel_id} (${String(parts)} part(s))`);
         } catch (error) {
           log(`failed to answer ${message.id}: ${reason(error)}`);
+          // Not retried here: the agent may already have acted, such as opening an issue.
+          await rest.reply(message, wording.failedAnswer).catch(() => 0);
         } finally {
           replyPosted();
         }
