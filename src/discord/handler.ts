@@ -3,9 +3,11 @@
  * per-person ordering, a typing indicator, the reply, and the notes notice after it.
  */
 import type { Ask } from "../answer.ts";
+import type { Audience } from "../history.ts";
 import { createKeyedQueue } from "../keyed-queue.ts";
 import { NOTES_NOTICE } from "../memory.ts";
 import { limitMessage, type createRateLimiter } from "../rate-limit.ts";
+import { messageLink } from "./audience.ts";
 import { admit, type IncomingMessage, type Policy } from "./discord-policy.ts";
 import type { ReplyTarget } from "./discord-rest.ts";
 import type { ReadRecent } from "./history.ts";
@@ -24,6 +26,8 @@ export interface HandlerDeps {
   readonly ask: Ask;
   /** Reads what came before a mention. Leave it out to pass the agent only the mention. */
   readonly readRecent?: ReadRecent;
+  /** Says who can read the channel. Without it, every channel counts as private. */
+  readonly readAudience?: (message: IncomingMessage) => Promise<Audience>;
   readonly log: (...parts: unknown[]) => void;
   /** The bot's own user id, known only after READY. */
   readonly botUserId: () => string;
@@ -77,6 +81,8 @@ export function createMessageHandler(
             conversationId: message.channel_id,
             speaker,
             messageId: message.id,
+            link: messageLink(message),
+            readAudience: async () => (await deps.readAudience?.(message)) ?? "private",
             recent: await deps.readRecent?.(message),
             announce,
           });

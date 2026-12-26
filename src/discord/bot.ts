@@ -8,6 +8,7 @@
  */
 import type { Ask } from "../answer.ts";
 import { createRateLimiter, type RateLimits } from "../rate-limit.ts";
+import { createAudienceReader } from "./audience.ts";
 import type { IncomingMessage, Policy } from "./discord-policy.ts";
 import { createRest } from "./discord-rest.ts";
 import { startGateway } from "./gateway-client.ts";
@@ -54,6 +55,7 @@ export function startDiscordBot(options: DiscordBotOptions): () => void {
       botUserId: () => botUserId,
       log,
     }),
+    readAudience: createAudienceReader({ get: rest.get, log }),
     log,
     botUserId: () => botUserId,
   });

@@ -38,8 +38,8 @@ export interface Question {
   /** Where it was asked, such as a channel id. Sessions never cross conversations. */
   readonly conversationId: string;
   readonly speaker: Speaker;
-  /** Who can read the conversation. Defaults to "private", which keeps its history there. */
-  readonly audience?: Audience;
+  /** Says who can read the conversation; asked only when history is written. Defaults to "private". */
+  readonly readAudience?: () => Promise<Audience>;
   /** A link to this message, kept with its history entry. */
   readonly link?: string;
   /** The transport's id for this message, so later turns know this session has seen it. */

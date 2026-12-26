@@ -47,7 +47,7 @@ export function createHistoryTurns(store: HistoryStore, log: (...parts: unknown[
       const entry = {
         at: new Date(),
         conversationId: q.conversationId,
-        audience: q.audience ?? "private",
+        audience: (await q.readAudience?.().catch(failed("read the audience of", q))) ?? "private",
         summary: toSummary(summary ?? `asked: ${q.text}`),
         ...(q.link === undefined ? {} : { link: q.link }),
       };

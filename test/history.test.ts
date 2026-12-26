@@ -110,7 +110,7 @@ test("one conversation is remembered in the next, and the summary stays hidden",
   ]);
   const first = { text: "how do I name graphs?", conversationId: "c1", speaker };
   assert.equal(
-    await ask({ ...first, audience: "public", link: "https://x.test/9" }),
+    await ask({ ...first, readAudience: async () => "public", link: "https://x.test/9" }),
     "Use a prefix.",
   );
   await settle();
