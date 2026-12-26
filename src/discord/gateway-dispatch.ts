@@ -12,6 +12,7 @@ export interface DispatchDeps {
   readonly state: GatewayState;
   readonly log: (...parts: unknown[]) => void;
   readonly onReady: (ready: Ready) => void;
+  readonly onGap?: (since: number) => void;
   readonly onMessage: (message: unknown) => void;
 }
 
@@ -28,9 +29,12 @@ export function dispatchFrame(frame: Frame, deps: DispatchDeps): void {
     state.session = parsed.session;
     state.attempts = 0;
     deps.onReady(parsed.ready);
+    if (state.quietSince !== null) deps.onGap?.(state.quietSince);
+    state.quietSince = null;
   } else if (frame.t === "RESUMED") {
     state.resumePending = false;
     state.attempts = 0;
+    state.quietSince = null;
     log("session resumed");
   } else if (frame.t === "MESSAGE_CREATE") {
     deps.onMessage(frame.d);

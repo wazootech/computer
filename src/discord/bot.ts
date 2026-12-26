@@ -9,11 +9,14 @@
 import type { Ask } from "../answer.ts";
 import { createRateLimiter, type RateLimits } from "../rate-limit.ts";
 import { createAudienceReader } from "./audience.ts";
+import { createCatchUp } from "./catch-up.ts";
 import type { IncomingMessage, Policy } from "./discord-policy.ts";
 import { createRest } from "./discord-rest.ts";
 import { startGateway } from "./gateway-client.ts";
 import { createMessageHandler } from "./handler.ts";
 import { createHistoryReader, DEFAULT_RECENT_MESSAGES } from "./history.ts";
+import { createParentReader } from "./threads.ts";
+import type { Wording } from "./wording.ts";
 
 // GUILDS | GUILD_MESSAGES | MESSAGE_CONTENT (privileged: enable it on the application).
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 15);
@@ -37,6 +40,8 @@ export interface DiscordBotOptions {
    * it, every link is allowed.
    */
   readonly trustedLinks?: readonly string[];
+  /** The lines the bot posts without asking the agent. Defaults apply to any left out. */
+  readonly wording?: Partial<Wording>;
   readonly log: (...parts: unknown[]) => void;
   /** IDENTIFY os value; defaults to the host platform, or "cloudflare" in Workers. */
   readonly platform?: string;
@@ -64,10 +69,20 @@ export function startDiscordBot(options: DiscordBotOptions): () => void {
       limit: options.recentMessages ?? DEFAULT_RECENT_MESSAGES,
       botUserId: () => botUserId,
       log,
+      notesNotice: options.wording?.notesNotice,
     }),
+    readParent: createParentReader({ get: rest.get, log }),
+    wording: options.wording,
     readAudience: createAudienceReader({ get: rest.get, log }),
     log,
     botUserId: () => botUserId,
+  });
+  const catchUp = createCatchUp({
+    get: rest.get,
+    policy: options.policy,
+    botUserId: () => botUserId,
+    onMessage: (message) => void handle(message),
+    log,
   });
   log(
     `bridge starting: ${name} guilds=[${options.policy.guildIds.join(",")}] open=${String(options.policy.open)}`,
@@ -85,6 +100,7 @@ export function startDiscordBot(options: DiscordBotOptions): () => void {
         log("READY reports no guilds: invite the application to a server with the bot scope");
       }
     },
+    onGap: (since) => void catchUp(since),
     onMessage: (message) => {
       const incoming = message as IncomingMessage | null;
       if (incoming !== null && typeof incoming.id === "string") void handle(incoming);

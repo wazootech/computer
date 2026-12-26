@@ -5,12 +5,12 @@
 import type { Ask } from "../answer.ts";
 import type { Audience } from "../history.ts";
 import { createKeyedQueue } from "../keyed-queue.ts";
-import { NOTES_NOTICE } from "../memory.ts";
-import { limitMessage, type createRateLimiter } from "../rate-limit.ts";
+import type { createRateLimiter } from "../rate-limit.ts";
 import { messageLink } from "./audience.ts";
 import { admit, type IncomingMessage, type Policy } from "./discord-policy.ts";
 import type { ReplyTarget } from "./discord-rest.ts";
 import type { ReadRecent } from "./history.ts";
+import { DEFAULT_WORDING, LIMIT_LINES, type Wording } from "./wording.ts";
 
 /** Rest is the part of the REST client the handler uses; tests pass a fake. */
 export interface Rest {
@@ -31,8 +31,9 @@ export interface HandlerDeps {
   readonly log: (...parts: unknown[]) => void;
   /** The bot's own user id, known only after READY. */
   readonly botUserId: () => string;
-  /** Posted when the agent returns nothing. */
-  readonly emptyAnswer?: string;
+  /** Finds the channel a thread belongs to. Without it, `channelIds` must list each thread. */
+  readonly readParent?: (message: IncomingMessage) => Promise<string | undefined>;
+  readonly wording?: Partial<Wording>;
 }
 
 const SEEN_LIMIT = 500;
@@ -43,11 +44,17 @@ export function createMessageHandler(
   deps: HandlerDeps,
 ): (message: IncomingMessage) => Promise<void> {
   const { policy, limiter, rest, ask, log } = deps;
+  const wording = { ...DEFAULT_WORDING, ...deps.wording };
   const queue = createKeyedQueue();
   const seen = new Set<string>();
 
   return async function handle(message) {
-    const admitted = admit(message, deps.botUserId(), policy);
+    if (seen.has(message.id)) return;
+    // Asked only when it can matter, so ordinary chat costs no request to Discord.
+    const asksBot = admit(message, deps.botUserId(), { ...policy, channelIds: [] }) !== null;
+    const listed = policy.channelIds.length === 0 || policy.channelIds.includes(message.channel_id);
+    const parentId = asksBot && !listed ? await deps.readParent?.(message) : undefined;
+    const admitted = admit(message, deps.botUserId(), policy, parentId);
     if (admitted === null || seen.has(message.id)) return;
     seen.add(message.id);
     if (seen.size > SEEN_LIMIT) seen.delete(seen.values().next().value as string);
@@ -56,7 +63,8 @@ export function createMessageHandler(
     const verdict = limiter.take(author.id, Date.now());
     if (!verdict.ok) {
       log(`rate limited (${verdict.reason}) in ${message.channel_id}`);
-      if (verdict.notify) await rest.reply(message, limitMessage(verdict.reason)).catch(() => 0);
+      if (verdict.notify)
+        await rest.reply(message, wording[LIMIT_LINES[verdict.reason]]).catch(() => 0);
       return;
     }
 
@@ -66,7 +74,7 @@ export function createMessageHandler(
     // The notes notice follows the answer, never precedes it.
     const announce = async (): Promise<void> => {
       await posted;
-      await rest.reply(message, NOTES_NOTICE);
+      await rest.reply(message, wording.notesNotice);
     };
     const speaker = {
       id: author.id,
@@ -86,7 +94,7 @@ export function createMessageHandler(
             recent: await deps.readRecent?.(message),
             announce,
           });
-          const parts = await rest.reply(message, answer || (deps.emptyAnswer ?? "(no answer)"));
+          const parts = await rest.reply(message, answer || wording.emptyAnswer);
           log(`answered ${message.id} in ${message.channel_id} (${String(parts)} part(s))`);
         } catch (error) {
           log(`failed to answer ${message.id}: ${reason(error)}`);

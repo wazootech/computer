@@ -69,3 +69,23 @@ test("an empty allowlist admits nobody", () => {
     null,
   );
 });
+
+test("a reply to the bot needs no mention; a reply to anyone else does", () => {
+  const reply = (author: string, content = "and on Windows?") =>
+    message({ type: 19, content, referenced_message: { ...message(), author: { id: author } } });
+  assert.deepEqual(admit(reply(BOT), BOT, policy), { question: "and on Windows?" });
+  assert.equal(admit(reply("u2"), BOT, policy), null);
+  assert.equal(admit(reply(BOT, " "), BOT, policy), null);
+  assert.equal(admit({ ...reply(BOT), referenced_message: null }, BOT, policy), null);
+  assert.equal(admit({ ...reply(BOT), type: 0 }, BOT, policy), null);
+  assert.equal(admit({ ...reply(BOT), member: { roles: [] } }, BOT, policy), null);
+  assert.equal(admit(reply(""), "", policy), null);
+});
+
+test("a listed channel includes its threads", () => {
+  const listed = { ...policy, channelIds: ["c1"] };
+  const inThread = message({ channel_id: "t1" });
+  assert.notEqual(admit(inThread, BOT, listed, "c1"), null);
+  assert.equal(admit(inThread, BOT, listed, "c2"), null);
+  assert.equal(admit(inThread, BOT, listed), null);
+});

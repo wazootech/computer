@@ -84,6 +84,14 @@ trustedLinks: ["https://github.com/my-org/"];
 
 Links under those addresses stay links. All others become plain text, and previews are off.
 
+## When the bot answers
+
+The bot answers a message that mentions it, or that replies to one of its messages. The policy decides who may ask. When `channelIds` lists a channel, its threads are included.
+
+If the connection to Discord drops, the bot reads what it missed, up to 10 minutes back, and answers it. It does not do this after a restart.
+
+The bot says a few lines without asking the agent, such as when someone asks too fast. Set `wording` on `startDiscordBot` to replace them.
+
 ## Memory
 
 Memory is plain Markdown on disk, so it works on any machine with a file system. Give each bot its own folder. The files are personal data: keep them out of git, and back them up.
