@@ -2,7 +2,22 @@
 export interface HistoryItem {
   readonly kind?: string;
   readonly turn_id?: string;
-  readonly updates?: readonly { sessionUpdate?: string; content?: { text?: unknown } }[];
+  readonly seq?: number;
+  /** How the turn ended, on a `turn_ended` item. */
+  readonly outcome?: string | null;
+  readonly updates?: readonly {
+    readonly sessionUpdate?: string;
+    readonly content?: { readonly text?: unknown };
+    readonly _meta?: { readonly zo?: { readonly messageId?: string } };
+  }[];
+}
+
+/** turnOf returns the id of the turn that read a message, once one has. */
+export function turnOf(items: readonly HistoryItem[], messageId: string): string | undefined {
+  return items.find(
+    ({ kind, updates }) =>
+      kind === "input" && updates?.some((update) => update._meta?.zo?.messageId === messageId),
+  )?.turn_id;
 }
 
 /** replyFromHistory returns the text of the newest turn: its `agent_message_chunk` updates, oldest first. */

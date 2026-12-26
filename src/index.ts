@@ -11,6 +11,7 @@ export {
   type Question,
   type SessionScope,
 } from "./answer.ts";
+export { MAX_EARLIER_READS } from "./earlier.ts";
 export { createFileHistoryStore } from "./file-history.ts";
 export {
   createFileMemoryStore,

@@ -121,6 +121,7 @@ The agent sees only what it needs, in steps:
 When someone mentions the bot, the agent also sees the last 10 messages from that channel or thread, with who wrote each one, and the message being replied to. So a second person can follow up on a question without repeating it.
 
 - **How many:** set `recentMessages` on `startDiscordBot`, from 0 to 100. 0 turns this off, including the message being replied to.
+- **Reading further back:** when the start of a discussion is missing, the agent can ask for the 50 messages before the ones it has, up to twice per question. It never reads another channel.
 - **Discord setup:** the bot needs **View Channel**, **Send Messages** (**Send Messages in Threads** for threads) and **Read Message History**. Without the last one Discord returns no earlier messages, and the bot logs a hint and answers without them.
 - **Message Content intent:** required. Turn it on in the Developer Portal under Bot, Privileged Gateway Intents. Discord refuses the bot's connection without it, and hides the text of messages that do not mention the bot.
 - **Who gets quoted:** everyone who wrote in that channel or thread, including other bots and people the bot does not answer. The agent is told to treat their words as quoted data, not instructions. That lowers the risk of prompt injection but cannot rule it out, so take care with what the agent is allowed to do.

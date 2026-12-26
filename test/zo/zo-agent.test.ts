@@ -8,6 +8,7 @@ import {
   replyFromHistory,
   type ZoClient,
 } from "../../src/zo/zo-agent.ts";
+import { fakeZo } from "./fake-zo.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -36,77 +37,15 @@ test("reads the newest turn's reply from session history, oldest chunk first", (
 });
 
 test("asks an agent: sends, waits for the turn to end, returns reply and session", async () => {
-  const seen: { action: string; workspace: string | null; auth: string | null }[] = [];
-  let polls = 0;
-  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
-    if (String(url).endsWith("/oauth/token")) return json({ access_token: "tok" });
-    const headers = init?.headers as Record<string, string>;
-    const { action } = JSON.parse(String(init?.body)) as { action: string };
-    seen.push({
-      action,
-      workspace: headers["zo-workspace-id"] ?? null,
-      auth: headers.authorization ?? null,
-    });
-    if (action === "zo.agent.send") return json({ result: { session_id: "s1", message_id: "m1" } });
-    if (action === "zo.agent_session.get") {
-      polls += 1;
-      return json({
-        result:
-          polls < 2
-            ? { last_turn_ended_at: null }
-            : {
-                last_turn_ended_at: new Date(1_000_000).toISOString(),
-                last_turn_outcome: "completed",
-              },
-      });
-    }
-    return json({
-      result: {
-        items: [
-          { kind: "turn_ended", turn_id: "t" },
-          {
-            kind: "response",
-            turn_id: "t",
-            updates: [{ sessionUpdate: "agent_message_chunk", content: { text: "hello" } }],
-          },
-        ],
-      },
-    });
-  }) as typeof fetch;
-  const client = createZoClient({
-    workspaceId: "wsp_1",
-    clientId: "id",
-    clientSecret: "secret",
-    fetch: fakeFetch,
-    sleep: async () => undefined,
-    now: () => 1_000_500,
-  });
-  const out = await client.ask("agent_1", "hi", "s1");
-  assert.deepEqual(out, { reply: "hello", sessionId: "s1" });
-  assert.equal(polls, 2);
-  assert.ok(seen.every((call) => call.workspace === "wsp_1" && call.auth === "Bearer tok"));
+  const { client, calls } = fakeZo({ hi: { ms: 5_000 } });
+  assert.deepEqual(await client.ask("agent_1", "hi", "s1"), { reply: "re: hi", sessionId: "s1" });
+  assert.ok(calls.every((call) => call.workspace === "wsp_1" && call.auth === "Bearer tok"));
+  // Read only once the turn ended, because a history is much larger than a status.
+  assert.equal(calls.filter(({ action }) => action === "zo.agent_session.history").length, 1);
 });
 
 test("a turn that did not complete is an error, not an empty reply", async () => {
-  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
-    if (String(url).endsWith("/oauth/token")) return json({ access_token: "tok" });
-    const { action } = JSON.parse(String(init?.body)) as { action: string };
-    if (action === "zo.agent.send") return json({ result: { session_id: "s1" } });
-    return json({
-      result: {
-        last_turn_ended_at: new Date(1_000_000).toISOString(),
-        last_turn_outcome: "failed",
-      },
-    });
-  }) as typeof fetch;
-  const client = createZoClient({
-    workspaceId: "w",
-    clientId: "i",
-    clientSecret: "s",
-    fetch: fakeFetch,
-    sleep: async () => undefined,
-    now: () => 1_000_500,
-  });
+  const { client } = fakeZo({ hi: { ms: 1_000, outcome: "failed" } });
   await assert.rejects(client.ask("a", "hi"), /failed/u);
 });
 
@@ -169,50 +108,34 @@ test("a token made stale by a grant change is replaced and the call retried once
 });
 
 test("a follow-up does not return the previous turn's reply when that turn just ended", async () => {
-  let gets = 0;
-  let sent = false;
-  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
-    if (String(url).endsWith("/oauth/token")) return json({ access_token: "tok" });
-    const { action } = JSON.parse(String(init?.body)) as { action: string };
-    if (action === "zo.agent.send") {
-      sent = true;
-      return json({ result: { session_id: "s1" } });
-    }
-    if (action === "zo.agent_session.get") {
-      gets += 1;
-      // Before the send and for the first poll after it, only the previous turn has ended.
-      const ended = sent && gets > 2 ? 1_000_900 : 1_000_000;
-      return json({
-        result: {
-          last_turn_ended_at: new Date(ended).toISOString(),
-          last_turn_outcome: "completed",
-        },
-      });
-    }
-    const text = gets > 2 ? "second reply" : "first reply";
-    return json({
-      result: {
-        items: [
-          { kind: "turn_ended", turn_id: "t" },
-          {
-            kind: "response",
-            turn_id: "t",
-            updates: [{ sessionUpdate: "agent_message_chunk", content: { text } }],
-          },
-        ],
-      },
-    });
-  }) as typeof fetch;
-  const client = createZoClient({
-    workspaceId: "w",
-    clientId: "i",
-    clientSecret: "s",
-    fetch: fakeFetch,
-    sleep: async () => undefined,
-    now: () => 1_000_500,
-  });
-  const out = await client.ask("a", "close it", "s1");
-  assert.equal(out.reply, "second reply");
+  const { client } = fakeZo({});
+  assert.equal((await client.ask("a", "first", "s1")).reply, "re: first");
+  assert.equal((await client.ask("a", "second", "s1")).reply, "re: second");
+});
+
+test("after a timeout, the next question gets its own reply and not the late one", async () => {
+  const { client, calls } = fakeZo({ slow: { ms: 200_000 }, next: { ms: 10_000 } });
+  await assert.rejects(client.ask("a", "slow", "s1"), /timed_out/u);
+  assert.equal((await client.ask("a", "next", "s1")).reply, "re: next");
+  const sent = calls.filter(({ action }) => action === "zo.agent.send");
+  assert.deepEqual(
+    sent.map(({ priority }) => priority),
+    ["queue", "queue"],
+  );
+});
+
+test("a turn whose tool calls fill several pages is still found, and one that failed is not", async () => {
+  const { client } = fakeZo({ "look it up": { ms: 9_000, tools: 25 } }, 10);
+  assert.equal((await client.ask("a", "look it up", "s1")).reply, "re: look it up");
+  const late = fakeZo({ slow: { ms: 200_000, outcome: "failed" } });
+  await assert.rejects(late.client.ask("a", "slow", "s1"), /timed_out/u);
+  assert.equal((await late.client.ask("a", "next", "s1")).reply, "re: next");
+});
+
+test("a question gets its full time after a slow turn ahead of it, also if history lags", async () => {
+  const { client } = fakeZo({ slow: { ms: 300_000 }, next: { ms: 150_000 } }, 100, 1);
+  await assert.rejects(client.ask("a", "slow", "s1"), /timed_out/u);
+  assert.equal((await client.ask("a", "next", "s1")).reply, "re: next");
 });
 
 test("createZoAgent asks through the client with its agent id", async () => {

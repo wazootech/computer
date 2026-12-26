@@ -5,7 +5,8 @@ import { REPLY, type IncomingMessage } from "./discord-policy.ts";
 
 // Message types: a post, a reply, a slash command, a context menu command. Others are notices.
 const WRITTEN = new Set([0, 19, 20, 23]);
-const THREAD_STARTER = 21;
+/** THREAD_STARTER is the type of a thread's first entry. */
+export const THREAD_STARTER = 21;
 
 /** toRecent describes one message for the agent, or returns null when nobody wrote it. */
 export function toRecent(
