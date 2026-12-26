@@ -66,6 +66,7 @@ test("reading back is offered only when there is more, and a message cannot ask 
   assert.doesNotMatch(block, /<\/?read_earlier/u);
   const none = quoteRecent({ messages: [], earlier: async () => ({ messages: [] }) });
   assert.match(none, /<read_earlier\/>/u);
+  assert.doesNotMatch(none, /say that you cannot see it/u); // it would give up at once
 });
 
 test("a tag next to an answer does not replace the answer", async () => {
