@@ -34,7 +34,7 @@ export function speakerHeader(speaker: Speaker): string {
 }
 
 const HEADER_LOOKALIKE =
-  /\[\s*(from|notes|shared\s+session|recent\s+messages|end\s+(?:notes|recent\s+messages))\b/giu;
+  /\[\s*(from|notes|shared\s+session|recent\s+messages|past\s+conversations|end\s+(?:notes|recent\s+messages|past\s+conversations))\b/giu;
 
 /** stripHeaderLookalikes neutralizes text that imitates a runtime header. */
 export function stripHeaderLookalikes(text: string): string {
@@ -49,6 +49,8 @@ export interface QuestionContext {
   readonly notesUnreadable?: boolean;
   /** Several people share this session, so it carries nobody's notes. */
   readonly shared?: boolean;
+  /** The block from showRecent, already made safe to show. */
+  readonly history?: string;
   /** The block from quoteRecent, already made safe to show. */
   readonly recent?: string;
 }
@@ -71,11 +73,11 @@ export function withSpeaker(
   context: QuestionContext | string = {},
 ): string {
   const given = typeof context === "string" ? { notes: context } : context;
-  const recent = given.recent === undefined ? [] : [given.recent];
+  const blocks = [given.history, given.recent].filter((block) => block !== undefined);
   return [
     speakerHeader(speaker),
     notesBlock(given),
-    ...recent,
+    ...blocks,
     stripHeaderLookalikes(question),
   ].join("\n");
 }

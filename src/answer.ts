@@ -5,6 +5,8 @@
  */
 import type { Agent } from "./agent.ts";
 import type { SessionStore } from "./file-stores.ts";
+import { type Audience, type HistoryStore, splitHistory } from "./history.ts";
+import { createHistoryTurns } from "./history-turn.ts";
 import { createKeyedQueue } from "./keyed-queue.ts";
 import { extractNotes, type MemoryStore, shouldAnnounceNotes, splitMemory } from "./memory.ts";
 import { quoteRecent, type RecentContext } from "./recent.ts";
@@ -23,7 +25,9 @@ export interface AnswerDeps {
   readonly agent: Agent;
   readonly sessions: SessionStore;
   readonly memory?: MemoryStore;
-  /** Defaults to "person". With "conversation", memory is never read or written. */
+  /** Past conversations with each person. Leave it out for a bot that keeps no history. */
+  readonly history?: HistoryStore;
+  /** Defaults to "person". With "conversation", memory and history are never read or written. */
   readonly sessionScope?: SessionScope;
   readonly log: (...parts: unknown[]) => void;
 }
@@ -34,6 +38,10 @@ export interface Question {
   /** Where it was asked, such as a channel id. Sessions never cross conversations. */
   readonly conversationId: string;
   readonly speaker: Speaker;
+  /** Who can read the conversation. Defaults to "private", which keeps its history there. */
+  readonly audience?: Audience;
+  /** A link to this message, kept with its history entry. */
+  readonly link?: string;
   /** The transport's id for this message, so later turns know this session has seen it. */
   readonly messageId?: string;
   /** Earlier messages from the same conversation, shown to the agent as data. Omit when off. */
@@ -47,11 +55,16 @@ export type Ask = (question: Question) => Promise<string>;
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** FORGET_FAILED replaces the agent's reply when its promise to forget could not be kept. */
+export const FORGET_FAILED = "I could not erase what I keep about you. Please ask me again later.";
+
 /** createAnswerer builds the Ask function a transport calls for each admitted message. */
 export function createAnswerer(deps: AnswerDeps): Ask {
   const { agent, sessions, log } = deps;
   const shared = deps.sessionScope === "conversation";
   const memory = shared ? undefined : deps.memory;
+  const history = shared ? undefined : deps.history;
+  const past = history && createHistoryTurns(history, log);
   const views = createSessionViews();
   const queue = createKeyedQueue();
 
@@ -80,6 +93,17 @@ export function createAnswerer(deps: AnswerDeps): Ask {
     }
   }
 
+  /** Erases notes and history before the reply goes out, so the reply can be true. */
+  async function forget(q: Question, visible: string): Promise<string> {
+    try {
+      await Promise.all([memory?.save(q.speaker.id, ""), history?.forget(q.speaker.id)]);
+      return visible;
+    } catch (error) {
+      log(`could not forget ${q.speaker.id}: ${reason(error)}`);
+      return FORGET_FAILED;
+    }
+  }
+
   function sessionKey(q: Question): string {
     const conversation = `agent:${agent.id}:${q.speaker.platform}:${q.conversationId}`;
     // The prefix keeps a shared session apart from every per-person one, whatever the ids are.
@@ -92,14 +116,25 @@ export function createAnswerer(deps: AnswerDeps): Ask {
     const recent = q.recent?.messages ?? [];
     const turn = { key, sessionId: sessions.get(key), messageId: q.messageId, recent };
     const quoted = q.recent && quoteRecent({ ...q.recent, messages: views.unseen(turn) });
-    const context = { notes, notesUnreadable: loaded === undefined, shared, recent: quoted };
-    const answered = await agent.ask(withSpeaker(q.speaker, q.text, context), turn.sessionId);
+    const context = {
+      notes,
+      notesUnreadable: loaded === undefined,
+      shared,
+      history: await past?.recent(q),
+      recent: quoted,
+    };
+    let answered = await agent.ask(withSpeaker(q.speaker, q.text, context), turn.sessionId);
+    const found = await past?.lookUp(q, answered.reply);
+    if (found !== undefined) answered = await agent.ask(found, answered.sessionId);
     sessions.set(key, answered.sessionId);
     views.record(turn, answered.sessionId);
-    const { visible, notes: updated } = splitMemory(answered.reply);
-    if (memory === undefined) return visible;
-    // Saving now would replace notes nobody could read. An empty block is still a request to forget.
-    if (loaded === undefined && updated !== "") return visible;
+    const split = past && splitHistory(answered.reply);
+    const { visible, notes: updated } = splitMemory(split?.visible ?? answered.reply);
+    // An empty notes block is how an agent says the person asked to be forgotten.
+    if (updated === "") return forget(q, visible);
+    void past?.record(q, split?.summary);
+    // Saving now would replace notes nobody could read.
+    if (memory === undefined || loaded === undefined) return visible;
     if (updated !== undefined) {
       void persist(q, notes, updated); // after the reply posts, so not awaited
     } else {
