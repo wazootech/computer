@@ -145,3 +145,35 @@ test("leaves out the bot's own notes notice, in whichever words it uses", async 
     );
   }
 });
+
+test("a reply to a thread's first entry marks the message it shows", async () => {
+  const starter = post("s1", "", { type: 21, referenced_message: post("p1", "the topic") });
+  const { read } = setup({ [WINDOW]: [starter] });
+  // Discord leaves the message the entry points at out of a reply to it.
+  const referenced_message = post("s1", "", { type: 21 });
+  const recent = await read(post("m9", "?", { ...replyTo("s1"), referenced_message }));
+  assert.deepEqual(
+    recent?.messages.map(({ text, isReplyTarget }) => [text, isReplyTarget]),
+    [["the topic", true]],
+  );
+});
+
+test("reads further back in the same channel, until it reaches the start", async () => {
+  const older = (before: string) => `/channels/c1/messages?before=${before}&limit=50`;
+  const page = Array.from({ length: 50 }, (_, n) => post(`o${String(n)}`, "old"));
+  const { read, paths } = setup(
+    {
+      "/channels/c1/messages?before=m9&limit=2": [post("m8", "b"), post("m7", "a")],
+      [older("m7")]: page,
+      [older("o49")]: [post("f1", "first")],
+    },
+    2,
+  );
+  const recent = await read(post("m9", "?"));
+  assert.equal(paths.length, 1); // nothing more is read until the agent asks
+  const back = await recent?.earlier?.();
+  assert.equal(back?.messages.length, 50);
+  const start = await back?.earlier?.();
+  assert.equal(start?.messages[0]?.text, "first");
+  assert.equal(start?.earlier, undefined);
+});

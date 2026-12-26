@@ -4,7 +4,7 @@
  */
 import type { Agent } from "../agent.ts";
 import { callError, createTokenSource, type ZoAgentCredentials } from "./zo-auth.ts";
-import { type HistoryItem, replyFromHistory } from "./zo-history.ts";
+import { type HistoryItem, replyFromHistory, turnOf } from "./zo-history.ts";
 
 export { replyFromHistory };
 export type { ZoAgentCredentials };
@@ -12,6 +12,7 @@ export type { ZoAgentCredentials };
 const DEFAULT_API = "https://api.zo.computer/zo-system-api";
 const POLL_MS = 2_000;
 const TURN_TIMEOUT_MS = 180_000;
+const MAX_PAGES = 10;
 
 /** ZoClient calls Zo actions and runs one agent turn at a time. */
 export interface ZoClient {
@@ -26,11 +27,7 @@ export interface ZoClient {
 
 interface SessionRow {
   readonly last_turn_ended_at?: string | null;
-  readonly last_turn_outcome?: string | null;
 }
-
-const endedAt = (row: SessionRow | undefined): number =>
-  row?.last_turn_ended_at ? Date.parse(row.last_turn_ended_at) : 0;
 
 /** createZoClient returns a client for one Zo workspace. */
 export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
@@ -63,30 +60,50 @@ export function createZoClient(credentials: ZoAgentCredentials): ZoClient {
     return body.result as T;
   }
 
+  /** Returns the items of the turn that read a message, newest first, or none before it starts. */
+  async function readTurn(sessionId: string, messageId: string): Promise<readonly HistoryItem[]> {
+    const items: HistoryItem[] = [];
+    let cursor: string | null | undefined;
+    // A turn with many tool calls can fill a page, which leaves its message on a later one.
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const history = await call<{ items: readonly HistoryItem[]; next_cursor?: string | null }>(
+        "zo.agent_session.history",
+        { session_id: sessionId },
+        cursor ? { cursor } : undefined,
+      );
+      items.push(...history.items);
+      const turn = turnOf(items, messageId);
+      if (turn !== undefined) return items.filter((item) => item.turn_id === turn);
+      cursor = history.next_cursor;
+      if (!cursor) break;
+    }
+    return [];
+  }
+
   async function ask(agentId: string, text: string, sessionId?: string) {
-    // A follow-up must wait for a turn that ends AFTER the one on record, or a message sent right
-    // after the previous reply would be answered with that previous reply.
-    const get = (id: string) => call<SessionRow>("zo.agent_session.get", { session_id: id });
-    const priorEnded = endedAt(sessionId === undefined ? undefined : await get(sessionId));
     const sentAt = now();
-    const sent = await call<{ session_id: string }>("zo.agent.send", {
+    const sent = await call<{ session_id: string; message_id: string }>("zo.agent.send", {
       agent_id: agentId,
       content: [{ type: "text", text }],
+      // By default a message joins a turn that is still running, such as one that timed out here.
+      priority: "queue",
       ...(sessionId === undefined ? {} : { session_id: sessionId }),
     });
+    let checked: string | null | undefined;
     while (now() - sentAt < TURN_TIMEOUT_MS) {
       await sleep(POLL_MS);
-      const session = await get(sent.session_id);
-      const ended = endedAt(session);
-      if (sessionId === undefined ? ended < sentAt - 2_000 : ended <= priorEnded) continue;
-      const outcome = session.last_turn_outcome;
-      if (outcome !== undefined && outcome !== null && outcome !== "completed") {
-        throw callError("zo.agent turn", 0, String(outcome));
-      }
-      const history = await call<{ items: readonly HistoryItem[] }>("zo.agent_session.history", {
+      const { last_turn_ended_at: ended } = await call<SessionRow>("zo.agent_session.get", {
         session_id: sent.session_id,
       });
-      return { reply: replyFromHistory(history.items), sessionId: sent.session_id };
+      if (!ended || ended === checked) continue;
+      // The turn that ended may be an older one, so look for the one that read this message.
+      const turn = await readTurn(sent.session_id, sent.message_id);
+      const end = turn.find((item) => item.kind === "turn_ended");
+      checked = ended;
+      if (end === undefined) continue;
+      if (end.outcome !== "completed")
+        throw callError("zo.agent turn", 0, end.outcome ?? "unknown");
+      return { reply: replyFromHistory(turn), sessionId: sent.session_id };
     }
     throw callError("zo.agent turn", 0, "timed_out");
   }

@@ -4,6 +4,7 @@
  * about Discord, Zo, or any other platform.
  */
 import type { Agent } from "./agent.ts";
+import { readBack } from "./earlier.ts";
 import type { SessionStore } from "./file-stores.ts";
 import { type Audience, type HistoryStore, splitHistory } from "./history.ts";
 import { createHistoryTurns } from "./history-turn.ts";
@@ -126,6 +127,7 @@ export function createAnswerer(deps: AnswerDeps): Ask {
     let answered = await agent.ask(withSpeaker(q.speaker, q.text, context), turn.sessionId);
     const found = await past?.lookUp(q, answered.reply);
     if (found !== undefined) answered = await agent.ask(found, answered.sessionId);
+    answered = await readBack(agent, answered, q.recent, log);
     sessions.set(key, answered.sessionId);
     views.record(turn, answered.sessionId);
     const split = past && splitHistory(answered.reply);
