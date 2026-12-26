@@ -21,7 +21,7 @@ export interface Wording {
 /** DEFAULT_WORDING is used for every line a bot does not set. */
 export const DEFAULT_WORDING: Wording = {
   emptyAnswer: "(no answer)",
-  failedAnswer: "Something went wrong and I could not finish that. Please ask me again.",
+  failedAnswer: "Something went wrong. I may have done part of it, so check before you ask again.",
   notesNotice: NOTES_NOTICE,
   tooSoon: limitMessage("gap"),
   personLimit: limitMessage("person"),
