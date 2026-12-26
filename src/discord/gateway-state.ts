@@ -13,6 +13,10 @@ export interface GatewayState {
   attempts: number;
   stopped: boolean;
   resumePending: boolean;
+  /** When Discord last sent anything. */
+  heardAt: number;
+  /** When the connection went quiet, until a resume or a new session ends the gap. */
+  quietSince: number | null;
 }
 
 /** createGatewayState returns the initial state for a new Gateway client. */
@@ -25,5 +29,7 @@ export function createGatewayState(): GatewayState {
     attempts: 0,
     stopped: false,
     resumePending: false,
+    heardAt: 0,
+    quietSince: null,
   };
 }

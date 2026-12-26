@@ -31,6 +31,8 @@ export interface GatewayOptions {
   readonly url: string;
   readonly log: (...parts: unknown[]) => void;
   readonly onReady: (ready: Ready) => void;
+  /** Called after a new session replaces a lost one: messages since then may be missing. */
+  readonly onGap?: (since: number) => void;
   readonly onMessage: (message: unknown) => void;
   readonly socket?: SocketConstructor;
   /** Sent as the IDENTIFY os value. Defaults to the host platform, or "cloudflare" without one. */
@@ -99,6 +101,7 @@ export function startGateway(options: GatewayOptions): () => void {
       } catch {
         return;
       }
+      state.heardAt = Date.now();
       if (typeof frame.s === "number") state.sequence = frame.s;
       if (frame.op === OP.hello) onHello(socket, frame);
       else if (frame.op === OP.ack) state.acked = true;
@@ -119,6 +122,7 @@ export function startGateway(options: GatewayOptions): () => void {
           state,
           log,
           onReady: options.onReady,
+          onGap: options.onGap,
           onMessage: options.onMessage,
         });
     };
@@ -127,6 +131,8 @@ export function startGateway(options: GatewayOptions): () => void {
       state.resumePending = false;
       stopHeartbeat();
       if (state.stopped) return;
+      // Later failed attempts are part of the same gap. Before a first session there is none.
+      if (state.session !== null) state.quietSince ??= state.heardAt;
       state.attempts += 1;
       const plan = planClose(event.code, state.attempts);
       if (plan.dropSession) {

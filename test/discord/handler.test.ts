@@ -16,7 +16,11 @@ const message = (id: string, content = `<@${BOT}> hello`) => ({
   author: { id: "42", username: "sam", global_name: "Sam R" },
 });
 
-function setup(answer: (q: Question) => Promise<string>, gapMs = 0) {
+function setup(
+  answer: (q: Question) => Promise<string>,
+  gapMs = 0,
+  over: Partial<Parameters<typeof createMessageHandler>[0]> = {},
+) {
   const replies: string[] = [];
   const typing: string[] = [];
   const asked: Question[] = [];
@@ -30,6 +34,7 @@ function setup(answer: (q: Question) => Promise<string>, gapMs = 0) {
     ask: async (q) => (asked.push(q), answer(q)),
     log: () => undefined,
     botUserId: () => BOT,
+    ...over,
   });
   return { handle, replies, typing, asked };
 }
@@ -76,4 +81,31 @@ test("a failed answer posts nothing and does not throw", async () => {
   });
   await handle(message("m1"));
   assert.deepEqual(replies, []);
+});
+
+test("a bot can use its own words for what it says without the agent", async () => {
+  const wording = {
+    emptyAnswer: "zoned out",
+    tooSoon: "easy, man",
+    notesNotice: "jotted that down",
+  };
+  const { handle, replies } = setup(async (q) => (void q.announce?.(), ""), 60_000, { wording });
+  await handle(message("m1"));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  await handle(message("m2"));
+  assert.deepEqual(replies, ["zoned out", "jotted that down", "easy, man"]);
+});
+
+test("asks which channel a thread is in only for a question outside the listed channels", async () => {
+  const asked: string[] = [];
+  const { handle, replies } = setup(async () => "ok", 0, {
+    policy: { ...policy, channelIds: ["parent", "c1"] },
+    readParent: async ({ id, channel_id }) => (asked.push(id), channel_id.replace("in-", "")),
+  });
+  await handle(message("listed"));
+  await handle({ ...message("chat", "just chatting"), channel_id: "in-parent" });
+  await handle({ ...message("yes"), channel_id: "in-parent" });
+  await handle({ ...message("no"), channel_id: "in-other" });
+  assert.deepEqual(asked, ["yes", "no"]);
+  assert.equal(replies.length, 2);
 });

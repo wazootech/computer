@@ -9,3 +9,4 @@ export {
   MAX_RECENT_MESSAGES,
   type ReadRecent,
 } from "./history.ts";
+export { DEFAULT_WORDING, type Wording } from "./wording.ts";

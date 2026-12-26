@@ -21,7 +21,7 @@ const replyTo = (id: string, channel = "c1") => ({
 });
 
 /** Serves canned bodies by path; anything else fails like a missing permission. */
-function setup(bodies: Record<string, unknown>, limit = 10) {
+function setup(bodies: Record<string, unknown>, limit = 10, notesNotice?: string) {
   const paths: string[] = [];
   const logs: string[] = [];
   const read = createHistoryReader({
@@ -33,6 +33,7 @@ function setup(bodies: Record<string, unknown>, limit = 10) {
     limit,
     botUserId: () => BOT,
     log: (...parts) => void logs.push(parts.join(" ")),
+    notesNotice,
   });
   return { read, paths, logs };
 }
@@ -131,4 +132,16 @@ test("zero reads nothing, and an impossible limit is refused", async () => {
   assert.deepEqual(paths, []);
   for (const limit of [-1, 1.5, 101, Number.NaN])
     assert.throws(() => setup({}, limit), /whole number from 0 to 100/u);
+});
+
+test("leaves out the bot's own notes notice, in whichever words it uses", async () => {
+  for (const notice of [undefined, "jotted that down"]) {
+    const said = post("m1", notice ?? NOTES_NOTICE, { author: bot });
+    const { read } = setup({ [WINDOW]: [post("m2", "thanks"), said] }, 10, notice);
+    const recent = await read(post("m9", "?"));
+    assert.deepEqual(
+      recent?.messages.map(({ id }) => id),
+      ["m2"],
+    );
+  }
 });

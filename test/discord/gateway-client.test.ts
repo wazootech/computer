@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import { startGateway, type SocketConstructor } from "../../src/discord/gateway-client.ts";
 
 class FakeSocket {
@@ -91,4 +91,45 @@ test("never logs the token", () => {
     false,
   );
   stop();
+});
+
+test("reports a gap once a new session replaces a lost one, but not after a resume", () => {
+  mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000 });
+  try {
+    const gaps: number[] = [];
+    const { stop } = start({ onGap: (since) => gaps.push(since) });
+    const hello = () => FakeSocket.last.receive({ op: 10, d: { heartbeat_interval: 1_000_000 } });
+    const ready = (id: string) =>
+      FakeSocket.last.receive({
+        op: 0,
+        s: 1,
+        t: "READY",
+        d: { session_id: id, user: { id: "9" } },
+      });
+    const drop = () => {
+      mock.timers.tick(5_000);
+      FakeSocket.last.onclose?.({ code: 1006, reason: "" });
+      mock.timers.tick(60_000);
+      hello();
+    };
+    hello();
+    drop();
+    ready("s1");
+    assert.deepEqual(gaps, [], "nothing was missed before the first session");
+    drop();
+    FakeSocket.last.receive({ op: 0, s: 2, t: "RESUMED", d: {} });
+    assert.deepEqual(gaps, []);
+    const lost = Date.now();
+    drop();
+    drop();
+    FakeSocket.last.receive({ op: 9, d: false });
+    drop();
+    ready("s2");
+    assert.deepEqual(gaps, [lost]);
+    ready("s2");
+    assert.equal(gaps.length, 1);
+    stop();
+  } finally {
+    mock.timers.reset();
+  }
 });

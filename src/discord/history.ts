@@ -3,8 +3,8 @@
  * read is logged, and the bot answers without them. It needs Read Message History in the channel.
  */
 import type { RecentContext } from "../recent.ts";
-import type { IncomingMessage } from "./discord-policy.ts";
-import { linkParts, REPLY, toRecent } from "./message.ts";
+import { REPLY, type IncomingMessage } from "./discord-policy.ts";
+import { linkParts, toRecent } from "./message.ts";
 
 /** DEFAULT_RECENT_MESSAGES is how many earlier messages the agent sees unless configured. */
 export const DEFAULT_RECENT_MESSAGES = 10;
@@ -20,6 +20,8 @@ export interface HistoryDeps {
   /** The bot's own user id, known only after READY. */
   readonly botUserId: () => string;
   readonly log: (...parts: unknown[]) => void;
+  /** The notice the bot posts about notes, which is left out. Defaults to the runtime's own. */
+  readonly notesNotice?: string;
 }
 
 /** ReadRecent returns what came before a message, or undefined when turned off. It never rejects. */
@@ -71,7 +73,7 @@ export function createHistoryReader(deps: HistoryDeps): ReadRecent {
     ]);
     const older = target && !window.some(({ id }) => id === target.id) ? [target] : [];
     const messages = [...older, ...window]
-      .map((item) => toRecent(item, deps.botUserId()))
+      .map((item) => toRecent(item, deps.botUserId(), deps.notesNotice))
       .filter((item) => item !== null);
     return {
       messages: linkParts(messages).map((item) =>
