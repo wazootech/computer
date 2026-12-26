@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/computer",
-  "version": "0.1.0-rc.5",
+  "version": "0.1.0-rc.6",
   "description": "Open source, platform-agnostic runtime for team AI agents.",
   "license": "MIT",
   "type": "module",

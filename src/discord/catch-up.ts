@@ -45,7 +45,11 @@ export function createCatchUp(deps: CatchUpDeps) {
     return Promise.all(
       asked.map(async (message) => {
         const who = `/guilds/${guildId}/members/${message.author?.id ?? ""}`;
-        return { ...message, member: (await get(who)) as IncomingMessage["member"] };
+        const member = await get(who).catch((error: unknown) => {
+          // They may have left. Without roles only a listed owner is answered; others still are.
+          log(`could not read the roles of ${message.author?.id ?? ""}: ${String(error)}`);
+        });
+        return { ...message, member: member as IncomingMessage["member"] };
       }),
     );
   }
