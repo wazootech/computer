@@ -42,10 +42,12 @@ const INTRO = [
   '"from" and "id" name the author. "by" is "you" for your own messages, "app" for other bots. "replied_to" marks the message the question replies to.',
 ];
 
-/** quoteText makes a message safe to quote: capped, with no runtime header or notes tag in it. */
-function quoteText(text: string, max: number): string {
+const MEMORY_TAGS = /<(\s*\/?\s*(?:memory|past_search|past_summary)\s*)>/giu;
+
+/** quoteText makes text safe to quote: capped, with no runtime header or memory tag in it. */
+export function quoteText(text: string, max: number): string {
   // An agent that repeats a quoted <memory> block would otherwise overwrite the asker's notes.
-  const defanged = stripHeaderLookalikes(text).replace(/<(\s*\/?\s*memory\s*)>/giu, "($1)");
+  const defanged = stripHeaderLookalikes(text).replace(MEMORY_TAGS, "($1)");
   return defanged.length > max ? `${defanged.slice(0, max)}... (cut)` : defanged;
 }
 

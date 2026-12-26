@@ -5,17 +5,27 @@
 export type { Agent, AgentReply } from "./agent.ts";
 export {
   createAnswerer,
+  FORGET_FAILED,
   type AnswerDeps,
   type Ask,
   type Question,
   type SessionScope,
 } from "./answer.ts";
+export { createFileHistoryStore } from "./file-history.ts";
 export {
   createFileMemoryStore,
   createFileSessionStore,
   isSafeId,
   type SessionStore,
 } from "./file-stores.ts";
+export {
+  type Audience,
+  type HistoryEntry,
+  type HistoryQuery,
+  type HistoryStore,
+  mayShow,
+  selectEntries,
+} from "./history.ts";
 export { createKeyedQueue } from "./keyed-queue.ts";
 export {
   extractNotes,
