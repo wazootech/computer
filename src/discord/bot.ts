@@ -31,6 +31,12 @@ export interface DiscordBotOptions {
    * the message being replied to. Defaults to 10; 0 turns both off.
    */
   readonly recentMessages?: number;
+  /**
+   * Link prefixes the bot may post, such as "https://github.com/my-org/". Other links become plain
+   * text, and no link gets a preview. Set this for an agent that can read private data. Without
+   * it, every link is allowed.
+   */
+  readonly trustedLinks?: readonly string[];
   readonly log: (...parts: unknown[]) => void;
   /** IDENTIFY os value; defaults to the host platform, or "cloudflare" in Workers. */
   readonly platform?: string;
@@ -43,7 +49,11 @@ export interface DiscordBotOptions {
 export function startDiscordBot(options: DiscordBotOptions): () => void {
   const { name, log } = options;
   let botUserId = "";
-  const rest = createRest({ token: options.token, base: options.apiBase });
+  const rest = createRest({
+    token: options.token,
+    base: options.apiBase,
+    trustedLinks: options.trustedLinks,
+  });
   const handle = createMessageHandler({
     policy: options.policy,
     limiter: createRateLimiter(options.limits),

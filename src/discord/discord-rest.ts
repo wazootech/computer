@@ -1,8 +1,12 @@
 /** The few Discord REST calls the transport needs: post a reply, show typing, and read. */
+import { createLinkFilter } from "./links.ts";
+
 const MAX_REPLY_CHARS = 1900;
 const MAX_REPLY_PARTS = 8;
 const TYPING_REFRESH_MS = 8_000;
 const READ_TIMEOUT_MS = 5_000;
+/** Discord's SUPPRESS_EMBEDS message flag: no link previews. */
+const NO_PREVIEWS = 1 << 2;
 
 /** chunkReply splits a reply into Discord-sized parts, preferring line and word boundaries. */
 export function chunkReply(text: string, size = MAX_REPLY_CHARS): readonly string[] {
@@ -23,6 +27,8 @@ export function chunkReply(text: string, size = MAX_REPLY_CHARS): readonly strin
 export interface RestOptions {
   readonly token: string;
   readonly base?: string;
+  /** Only links under these prefixes stay links, and none get a preview. Leave out to allow all. */
+  readonly trustedLinks?: readonly string[];
   readonly fetch?: typeof fetch;
 }
 
@@ -36,6 +42,7 @@ export interface ReplyTarget {
 /** createRest returns the REST calls the transport makes: reply, keep typing, and get. */
 export function createRest(options: RestOptions) {
   const doFetch = options.fetch ?? fetch;
+  const filterLinks = options.trustedLinks && createLinkFilter(options.trustedLinks);
   const base = (options.base ?? "https://discord.com/api/v10").replace(/\/$/u, "");
 
   async function send(method: string, path: string, init: RequestInit): Promise<Response> {
@@ -76,7 +83,9 @@ export function createRest(options: RestOptions) {
         fail_if_not_exists: false,
       };
       await post(`/channels/${target.channel_id}/messages`, {
-        content,
+        // Filtered after the split, so cutting a link cannot leave a different one behind.
+        content: filterLinks === undefined ? content : filterLinks(content),
+        ...(filterLinks === undefined ? {} : { flags: NO_PREVIEWS }),
         allowed_mentions: { parse: [] },
         ...(index === 0 ? { message_reference: reference } : {}),
       });

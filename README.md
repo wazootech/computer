@@ -74,6 +74,16 @@ A bot is three parts behind small interfaces in `src/`:
 - **Stores** (`memory.ts`, `history.ts`, `file-stores.ts`, `file-history.ts`): per-person notes, past conversations and session ids. File-backed stores work with no setup.
 - **Transport**: how people reach the bot. Discord is in `src/discord/`. It admits a message and calls the answerer (`answer.ts`).
 
+## Links
+
+Discord fetches the links in a message to build previews, without a click. If someone tricks an agent into writing private data into a link, that data leaves with the fetch. For an agent that can read anything private, set `trustedLinks` on `startDiscordBot`:
+
+```js
+trustedLinks: ["https://github.com/my-org/"];
+```
+
+Links under those addresses stay links. All others become plain text, and previews are off.
+
 ## Memory
 
 Memory is plain Markdown on disk, so it works on any machine with a file system. Give each bot its own folder. The files are personal data: keep them out of git, and back them up.

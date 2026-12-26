@@ -13,6 +13,7 @@ const bo = { id: "2", username: "bo", global_name: "Bo" };
 
 interface Setup {
   readonly recentMessages?: number;
+  trustedLinks?: string[];
   readonly sessionScope?: SessionScope;
   readonly readStatus?: number;
 }
@@ -72,6 +73,7 @@ async function startBot(t: TestContext, options: Setup = {}) {
     policy: { guildIds: ["g1"], roleIds: [], channelIds: [], ownerIds: ["1", "2"], open: false },
     limits: { gapMs: 0, perPersonPerHour: 100, totalPerHour: 100 },
     recentMessages: options.recentMessages,
+    trustedLinks: options.trustedLinks,
     apiBase: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
     log,
     ask: createAnswerer({
@@ -81,7 +83,14 @@ async function startBot(t: TestContext, options: Setup = {}) {
         async ask(text, session) {
           seen.push(text);
           const known = text.includes("When is the launch?");
-          return { reply: known ? "The launch is Friday." : "What?", sessionId: session ?? "s" };
+          return {
+            reply: text.includes("link please")
+              ? "https://example.com/x"
+              : known
+                ? "The launch is Friday."
+                : "What?",
+            sessionId: session ?? "s",
+          };
         },
       },
       sessions: { get: (k) => sessions.get(k), set: (k, v) => void sessions.set(k, v) },
@@ -142,4 +151,9 @@ test("a shared session is not shown again what it was asked and answered", async
   await mention(ana, "When is the launch?");
   await mention(bo, "are you sure?");
   assert.match(seen[1] ?? "", /none that are new to this session/u);
+});
+
+test("trusted links reach the running bot, so a stranger's link is posted as plain text", async (t) => {
+  const { mention } = await startBot(t, { trustedLinks: ["https://github.com/my-org/"] });
+  assert.equal(await mention(ana, "link please"), "example.com/x");
 });
