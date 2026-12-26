@@ -69,6 +69,17 @@ export function createAnswerer(deps: AnswerDeps): Ask {
     }
   }
 
+  /** Returns the person's notes, or undefined when they exist but could not be read. */
+  async function loadNotes(q: Question): Promise<string | undefined> {
+    if (memory === undefined) return "";
+    try {
+      return await memory.load(q.speaker.id);
+    } catch (error) {
+      log(`could not load notes for ${q.speaker.id}, leaving them as they are: ${reason(error)}`);
+      return undefined;
+    }
+  }
+
   function sessionKey(q: Question): string {
     const conversation = `agent:${agent.id}:${q.speaker.platform}:${q.conversationId}`;
     // The prefix keeps a shared session apart from every per-person one, whatever the ids are.
@@ -76,16 +87,19 @@ export function createAnswerer(deps: AnswerDeps): Ask {
   }
 
   async function answer(q: Question, key: string): Promise<string> {
-    const notes = memory === undefined ? "" : await memory.load(q.speaker.id).catch(() => "");
+    const loaded = await loadNotes(q);
+    const notes = loaded ?? "";
     const recent = q.recent?.messages ?? [];
     const turn = { key, sessionId: sessions.get(key), messageId: q.messageId, recent };
     const quoted = q.recent && quoteRecent({ ...q.recent, messages: views.unseen(turn) });
-    const context = { notes, shared, recent: quoted };
+    const context = { notes, notesUnreadable: loaded === undefined, shared, recent: quoted };
     const answered = await agent.ask(withSpeaker(q.speaker, q.text, context), turn.sessionId);
     sessions.set(key, answered.sessionId);
     views.record(turn, answered.sessionId);
     const { visible, notes: updated } = splitMemory(answered.reply);
     if (memory === undefined) return visible;
+    // Saving now would replace notes nobody could read. An empty block is still a request to forget.
+    if (loaded === undefined && updated !== "") return visible;
     if (updated !== undefined) {
       void persist(q, notes, updated); // after the reply posts, so not awaited
     } else {

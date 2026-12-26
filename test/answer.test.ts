@@ -69,6 +69,35 @@ test("asks once more for notes when the reply skipped its block", async () => {
   assert.deepEqual(saved, ["Asked about tea."]);
 });
 
+test("notes that could not be read are never overwritten, but can still be forgotten", async () => {
+  const saved: string[] = [];
+  const asked: string[] = [];
+  const replies = ["Hi. <memory>New person.</memory>", "Hello.", "Done. <memory></memory>"];
+  const ask = createAnswerer({
+    agent: {
+      id: "bot",
+      ask: async (text) => {
+        asked.push(text);
+        return { reply: replies.shift() ?? "", sessionId: "s" };
+      },
+    },
+    sessions: { get: () => undefined, set: () => undefined },
+    memory: {
+      load: async () => {
+        throw new Error("disk is busy");
+      },
+      save: async (_id, notes) => void saved.push(notes),
+    },
+    log: () => undefined,
+  });
+  for (const text of ["hi", "hello", "forget me"])
+    await ask({ text, conversationId: "c1", speaker });
+  await settle();
+  assert.match(asked[0] ?? "", /\[notes: could not be read this time\]/u);
+  assert.equal(asked.length, 3); // no extra call to extract notes
+  assert.deepEqual(saved, [""]);
+});
+
 test("a bot without memory never loads, saves or extracts notes", async () => {
   const { ask, asked, saved } = setup(["Hi. <memory>x</memory>"], "secret", false);
   assert.equal(await ask({ text: "hi", conversationId: "c1", speaker }), "Hi.");

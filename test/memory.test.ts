@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -44,6 +44,12 @@ test("the file memory store round-trips notes and refuses unsafe ids", async () 
   await assert.rejects(store.save("../escape", "x"), /unsafe/u);
   assert.equal(isSafeId("a/b"), false);
   assert.equal(isSafeId("U123_abc-9"), true);
+});
+
+test("the file memory store rejects when notes exist but cannot be read", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "computer-memory-"));
+  mkdirSync(join(dir, "123.md")); // a folder in the file's place fails to read on every system
+  await assert.rejects(createFileMemoryStore(dir).load("123"));
 });
 
 test("the file session store persists ids across instances", () => {
